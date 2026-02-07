@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="es" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Laboratorio Virtual: Modelo Lineal de la Vela</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+        }
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        
+        /* --- ESTILOS DE LA VELA REALISTA --- */
+        
+        .candle-assembly {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            transition: width 0.3s ease, height 0.1s linear;
+        }
+
+        /* Llama Avanzada */
+        .flame-container {
+            position: relative;
+            width: 30px;
+            height: 45px;
+            display: flex;
+            justify-content: center;
+            margin-bottom: -5px; 
+            z-index: 20;
+        }
+
+        .flame-main {
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(ellipse at bottom, rgba(255,255,0,0.8) 0%, rgba(255,140,0,0.8) 60%, rgba(255,0,0,0.2) 100%);
+            border-radius: 50% 50% 20% 20%;
+            box-shadow: 0 0 15px rgba(255, 165, 0, 0.6);
+            animation: flicker 0.1s infinite alternate;
+            transform-origin: bottom center;
+        }
+
+        .flame-core {
+            position: absolute;
+            bottom: 2px;
+            width: 8px;
+            height: 12px;
+            background: rgba(0, 0, 255, 0.4);
+            border-radius: 50%;
+            filter: blur(2px);
+        }
+
+        .wick {
+            width: 3px;
+            height: 10px;
+            background: #2d2d2d;
+            border-radius: 2px;
+            margin-bottom: -5px;
+            z-index: 15;
+        }
+
+        .candle-wax {
+            width: 100%;
+            background: linear-gradient(90deg, #f1f5f9 0%, #cbd5e1 20%, #f8fafc 50%, #cbd5e1 80%, #f1f5f9 100%);
+            border-left: 1px solid #94a3b8;
+            border-right: 1px solid #94a3b8;
+            position: relative;
+            transition: height 0.3s ease-out;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.05);
+        }
+
+        .wax-pool {
+            position: absolute;
+            top: -8px;
+            left: 0;
+            right: 0;
+            height: 16px;
+            background: radial-gradient(circle, #ffffff 30%, #e2e8f0 100%);
+            border-radius: 50%;
+            border: 1px solid #cbd5e1;
+            z-index: 10;
+        }
+
+        @keyframes flicker {
+            0% { transform: scale(1) skewX(0deg); opacity: 0.9; }
+            25% { transform: scale(1.02) skewX(2deg); opacity: 1; }
+            50% { transform: scale(0.98) skewX(-1deg); opacity: 0.85; }
+            75% { transform: scale(1.01) skewX(1deg); opacity: 1; }
+            100% { transform: scale(1) skewX(0deg); opacity: 0.9; }
+        }
+
+        .ruler-mark {
+            border-bottom: 1px solid #64748b;
+            width: 10px;
+            position: absolute;
+            right: 0;
+        }
+        .ruler-mark.major {
+            width: 25px;
+            border-bottom: 2px solid #334155;
+        }
+
+        /* Dark Mode Adjustments for Ruler */
+        .dark .ruler-mark {
+            border-bottom: 1px solid #94a3b8;
+        }
+        .dark .ruler-mark.major {
+            border-bottom: 2px solid #cbd5e1;
+        }
+        
+        .pulse-btn {
+            animation: pulse-green 1.5s infinite;
+        }
+        @keyframes pulse-green {
+            0% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(37, 99, 235, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0); }
+        }
+        
+        .step-nav-item {
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .step-nav-item:hover {
+            text-decoration: underline;
+        }
+        .step-disabled {
+            cursor: default;
+            opacity: 0.5;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200 min-h-screen flex flex-col transition-colors duration-300">
+
+    <!-- Header -->
+    <header class="bg-indigo-800 dark:bg-indigo-950 text-white p-4 shadow-lg transition-colors duration-300">
+        <div class="max-w-6xl mx-auto flex justify-between items-center">
+            <div>
+                <h1 class="text-xl md:text-2xl font-bold"><i class="fas fa-fire mr-2 text-orange-400"></i>Lab: Desgaste de la Vela</h1>
+                <p class="text-sm text-indigo-200">Unidad: Relaciones Funcionales y Modelos Lineales</p>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="toggleTheme()" class="bg-indigo-700 hover:bg-indigo-600 px-3 py-1 rounded text-xs border border-indigo-500 transition" title="Cambiar Tema">
+                    <i id="theme-icon" class="fas fa-moon"></i>
+                </button>
+                <button onclick="location.reload()" class="bg-indigo-600 hover:bg-indigo-500 px-3 py-1 rounded text-xs border border-indigo-400 transition">
+                    <i class="fas fa-redo"></i> Reiniciar
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow p-4 md:p-6 max-w-6xl mx-auto w-full grid grid-cols-1 md:grid-cols-12 gap-6">
+
+        <!-- Left Panel: Instructions & Controls -->
+        <div class="md:col-span-5 flex flex-col gap-4">
+            
+            <!-- Step Navigation -->
+            <div class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 transition-colors duration-300">
+                <div class="flex justify-between text-xs font-bold text-slate-400 dark:text-slate-500 mb-2">
+                    <span id="step1-ind" onclick="goToStep(1)" class="step-nav-item text-indigo-600 dark:text-indigo-400">1. Muestreo</span>
+                    <span id="step2-ind" onclick="goToStep(2)" class="step-nav-item step-disabled">2. Modelo</span>
+                    <span id="step3-ind" onclick="goToStep(3)" class="step-nav-item step-disabled">3. Predicción</span>
+                    <span id="step4-ind" onclick="goToStep(4)" class="step-nav-item step-disabled">4. Análisis</span>
+                </div>
+                <div class="w-full bg-slate-200 dark:bg-slate-700 h-2 rounded-full overflow-hidden">
+                    <div id="progress-bar" class="bg-indigo-600 dark:bg-indigo-500 h-full w-1/4 transition-all duration-500"></div>
+                </div>
+            </div>
+
+            <!-- Context Card -->
+            <div id="instruction-card" class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-md border-l-4 border-indigo-600 dark:border-indigo-500 transition-colors duration-300">
+                <h2 id="card-title" class="text-lg font-bold mb-2">Fase 1: Recolección de Datos</h2>
+                <p id="card-desc" class="text-sm text-slate-600 dark:text-slate-300 mb-4">
+                    Configura tu vela y comienza. El tiempo se detendrá cada <strong>5 min</strong> para medir.
+                </p>
+                
+                <div id="controls-step-1">
+                    
+                    <!-- Configuración de Vela -->
+                    <div class="bg-slate-100 dark:bg-slate-700 p-3 rounded mb-4 border border-slate-200 dark:border-slate-600">
+                        <label class="block text-xs font-bold text-slate-500 dark:text-slate-300 uppercase mb-2">
+                            <i class="fas fa-ruler-horizontal mr-1"></i> Diámetro de la Vela
+                        </label>
+                        <div class="flex items-center gap-3">
+                            <span class="text-xs text-slate-400 dark:text-slate-300">Delgada</span>
+                            <input type="range" id="diameter-slider" min="1.5" max="4.0" step="0.5" value="2.5" 
+                                   class="w-full h-2 bg-slate-300 dark:bg-slate-600 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                                   oninput="updateDiameter(this.value)">
+                            <span class="text-xs text-slate-400 dark:text-slate-300">Gruesa</span>
+                        </div>
+                        <div class="text-center mt-1">
+                            <span id="diameter-display" class="font-mono font-bold text-indigo-700 dark:text-indigo-300">2.5</span> <span class="text-xs text-indigo-700 dark:text-indigo-300">cm</span>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col gap-3 mb-4">
+                        <div class="flex gap-2">
+                            <button id="btn-start" onclick="toggleSimulation()" class="flex-1 bg-green-600 hover:bg-green-700 text-white py-3 rounded shadow transition font-bold">
+                                <i class="fas fa-play mr-1"></i> <span id="btn-start-text">Iniciar Vela</span>
+                            </button>
+                            <button id="btn-record" onclick="recordData()" disabled class="flex-1 bg-blue-600 disabled:bg-slate-600 text-white py-3 rounded shadow transition font-bold flex items-center justify-center gap-2">
+                                <i class="fas fa-camera"></i> Registrar
+                            </button>
+                        </div>
+                        <div id="status-msg" class="text-center text-sm font-semibold text-slate-400 dark:text-slate-500 h-5">
+                            Listo para iniciar...
+                        </div>
+                    </div>
+                    <div class="text-center bg-slate-800 dark:bg-slate-950 p-3 rounded-lg border-2 border-slate-600 dark:border-slate-800 shadow-inner">
+                        <p class="text-xs text-slate-400 uppercase tracking-widest mb-1">Cronómetro</p>
+                        <p class="text-4xl font-mono font-bold text-green-400" id="timer-display">00.0 min</p>
+                        <p class="text-[10px] text-slate-500 mt-1 italic">Escala: 1 seg real &#8776; 1 min simulado</p>
+                    </div>
+                </div>
+
+                <div id="controls-step-2" class="hidden space-y-3">
+                    <p class="text-sm dark:text-slate-300">Datos completados. Ahora calcula la recta de regresión lineal.</p>
+                    <button onclick="calculateModel()" class="w-full bg-purple-600 hover:bg-purple-700 text-white py-3 rounded shadow font-bold transition transform hover:scale-105">
+                        <i class="fas fa-calculator mr-1"></i> Generar Modelo Matemático
+                    </button>
+                </div>
+
+                <div id="controls-step-3" class="hidden space-y-3">
+                    <div class="bg-yellow-50 dark:bg-yellow-900/20 p-4 rounded border border-yellow-200 dark:border-yellow-700 text-sm shadow-sm">
+                        <p class="mb-1 text-slate-500 dark:text-yellow-200 text-xs uppercase font-bold">Tu Modelo:</p>
+                        <p class="text-center"><span id="equation-display-mini" class="font-mono font-bold text-xl text-blue-800 dark:text-blue-300 tracking-wider">...</span></p>
+                    </div>
+                    <p class="text-sm text-slate-600 dark:text-slate-300">Calcula cuándo la altura será 0 (h=0) e introduce tu resultado:</p>
+                    <div class="flex gap-2">
+                        <input type="number" id="user-prediction" class="flex-1 p-3 border-2 border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-white rounded focus:border-indigo-500 outline-none transition" placeholder="Tiempo (min)">
+                        <button onclick="verifyPrediction()" class="px-6 bg-indigo-600 hover:bg-indigo-700 text-white rounded shadow font-bold transition">
+                            Verificar
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Data Table -->
+            <div class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden transition-colors duration-300">
+                <div class="bg-slate-100 dark:bg-slate-700 px-4 py-2 border-b border-slate-200 dark:border-slate-600 flex justify-between items-center">
+                    <span class="text-xs font-bold text-slate-500 dark:text-slate-300 uppercase">Tabla de Datos</span>
+                    <span class="text-xs bg-white dark:bg-slate-600 border border-slate-300 dark:border-slate-500 px-2 py-0.5 rounded text-slate-500 dark:text-slate-200">n = <span id="sample-count">0</span></span>
+                </div>
+                <div class="max-h-64 overflow-y-auto">
+                    <table class="w-full text-sm text-left">
+                        <thead class="bg-slate-50 dark:bg-slate-700 text-slate-600 dark:text-slate-300 uppercase text-xs sticky top-0">
+                            <tr>
+                                <th class="px-4 py-2 border-b dark:border-slate-600">Tiempo (min)</th>
+                                <th class="px-4 py-2 border-b dark:border-slate-600">Altura (cm)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="data-table-body" class="divide-y divide-slate-100 dark:divide-slate-700">
+                            <tr class="text-slate-400 dark:text-slate-500 italic text-center"><td colspan="2" class="p-6">Esperando datos...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Panel: Visualization -->
+        <div class="md:col-span-7 flex flex-col gap-6">
+            
+            <!-- Simulation Viewport -->
+            <div class="bg-white dark:bg-slate-800 p-0 rounded-xl shadow-lg border border-slate-200 dark:border-slate-700 relative h-96 overflow-hidden flex flex-col transition-colors duration-300">
+                <div class="absolute inset-0 bg-slate-50 dark:bg-slate-900 opacity-50 z-0 transition-colors duration-300"></div>
+                
+                <!-- Ruler -->
+                <div class="absolute left-16 top-10 bottom-10 w-16 border-r-2 border-slate-300 dark:border-slate-600 flex flex-col justify-between z-10 transition-colors duration-300" id="ruler">
+                    <!-- Marks JS -->
+                </div>
+                <div class="absolute left-4 top-1/2 -rotate-90 text-slate-400 dark:text-slate-500 text-xs font-bold tracking-widest z-10">ALTURA (cm)</div>
+
+                <!-- Candle Scene -->
+                <div class="relative w-full h-full flex items-end justify-center pb-10 z-10">
+                    
+                    <!-- Candle Object (Ancho dinámico) -->
+                    <div id="candle-container" class="candle-assembly relative" style="width: 80px;">
+                        
+                        <!-- Flame Group -->
+                        <div id="flame-group" class="flex flex-col items-center opacity-0 transition-opacity duration-500">
+                            <div class="flame-container">
+                                <div class="flame-main">
+                                    <div class="flame-core"></div>
+                                </div>
+                            </div>
+                            <div class="wick"></div>
+                        </div>
+
+                        <!-- Wax Body -->
+                        <div id="candle-obj" class="candle-wax rounded-b-sm" style="height: 200px;">
+                            <div class="wax-pool"></div>
+                        </div>
+
+                    </div>
+
+                    <!-- Candle Base -->
+                    <div id="candle-base" class="absolute bottom-6 h-4 bg-slate-800 dark:bg-slate-950 rounded-full shadow-xl z-0 transition-all duration-300" style="width: 140px;"></div>
+                </div>
+
+                <!-- Live Value Indicator -->
+                <div class="absolute top-6 right-6 z-20">
+                    <div class="bg-white/90 dark:bg-slate-900/90 backdrop-blur border border-slate-200 dark:border-slate-700 px-4 py-2 rounded-lg shadow-lg text-right transition-colors duration-300">
+                        <p class="text-xs text-slate-500 dark:text-slate-400 uppercase font-bold">Altura Actual</p>
+                        <p class="text-3xl font-mono font-bold text-slate-800 dark:text-slate-100"><span id="current-height-display">15.00</span> <span class="text-sm text-slate-400">cm</span></p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Graph Area -->
+            <div id="graph-container" class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-md border border-slate-200 dark:border-slate-700 hidden transition-colors duration-300">
+                <h3 class="text-sm font-bold text-slate-600 dark:text-slate-300 mb-2">Gráfica de Dispersión y Modelo</h3>
+                <canvas id="myChart"></canvas>
+            </div>
+
+            <!-- Results Area -->
+            <div id="results-area" class="hidden bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 p-6 rounded-xl shadow-lg transition-colors duration-300">
+                <h3 class="text-lg font-bold text-green-800 dark:text-green-400 mb-4 flex items-center"><i class="fas fa-check-circle mr-2"></i> Reporte Final</h3>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-sm mb-6 bg-white dark:bg-slate-800 p-4 rounded-lg border border-green-100 dark:border-slate-700">
+                    <div>
+                        <p class="text-slate-500 dark:text-slate-400 uppercase text-xs font-bold mb-1">Ecuación Obtenida</p>
+                        <p id="final-equation" class="font-mono font-bold text-xl text-slate-800 dark:text-slate-200">h(t) = mt + b</p>
+                    </div>
+                    <div>
+                        <p class="text-slate-500 dark:text-slate-400 uppercase text-xs font-bold mb-1">Pendiente (m)</p>
+                        <p class="text-slate-800 dark:text-slate-200 font-medium" id="slope-meaning">--</p>
+                    </div>
+                    <div>
+                        <p class="text-slate-500 dark:text-slate-400 uppercase text-xs font-bold mb-1">Tiempo Real (Falla)</p>
+                        <p id="real-fail-time" class="font-mono font-bold text-lg text-red-600 dark:text-red-400">-- min</p>
+                    </div>
+                    <div>
+                        <p class="text-slate-500 dark:text-slate-400 uppercase text-xs font-bold mb-1">Precisión del Modelo</p>
+                        <div class="flex items-center gap-2">
+                            <span id="error-percent" class="font-bold text-blue-600 dark:text-blue-400 text-lg">-- %</span>
+                            <span class="text-xs text-slate-400">(Error relativo)</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="border-t border-green-200 dark:border-slate-700 pt-4">
+                    <h4 class="font-bold text-green-800 dark:text-green-400 text-sm mb-3">Reflexión Final:</h4>
+                    <div class="space-y-3">
+                        <textarea class="w-full text-sm p-3 border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-white rounded bg-white focus:ring-2 focus:ring-green-500 focus:border-transparent outline-none transition" rows="2" placeholder="1. ¿Cómo influyó el diámetro elegido en la velocidad de consumo (pendiente)?"></textarea>
+                        <textarea class="w-full text-sm p-3 border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-white rounded bg-white focus:ring-2 focus:ring-green-500 focus:border-transparent outline-none transition" rows="2" placeholder="2. Si aumentaras aún más el diámetro, ¿el tiempo de falla aumentaría o disminuiría?"></textarea>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+    
+    <!-- Footer -->
+    <footer class="bg-white dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 mt-6 py-4 transition-colors duration-300">
+        <div class="max-w-6xl mx-auto px-4 text-center text-sm text-slate-500 dark:text-slate-400">
+            Realizado por: <strong>Teresa Floriano</strong>
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+    <script>
+        // --- State ---
+        let state = {
+            step: 1,
+            maxStep: 1,
+            isRunning: false,
+            isPausedForMeasurement: false,
+            simTime: 0,
+            initialHeight: 15.0,
+            diameter: 2.5, // cm
+            burnRate: 0.18, 
+            measurements: [],
+            intervalId: null,
+            realBurnoutTime: 0,
+            simSpeed: 500, // Ajustado: 500ms por tick (0.5 min sim) -> 1 seg real = 1 min sim
+            currentRealHeight: 15.0,
+            darkMode: false
+        };
+
+        // --- DOM Elements ---
+        const candleContainer = document.getElementById('candle-container');
+        const candleBase = document.getElementById('candle-base');
+        const candleObj = document.getElementById('candle-obj');
+        const flameGroup = document.getElementById('flame-group');
+        const heightDisplay = document.getElementById('current-height-display');
+        const timerDisplay = document.getElementById('timer-display');
+        const btnStart = document.getElementById('btn-start');
+        const btnStartText = document.getElementById('btn-start-text');
+        const btnRecord = document.getElementById('btn-record');
+        const tableBody = document.getElementById('data-table-body');
+        const statusMsg = document.getElementById('status-msg');
+        const diameterSlider = document.getElementById('diameter-slider');
+        const themeIcon = document.getElementById('theme-icon');
+        
+        // --- Init ---
+        // Ruler Generation
+        const ruler = document.getElementById('ruler');
+        function generateRuler() {
+            ruler.innerHTML = '';
+            for(let i=15; i>=0; i--) {
+                const mark = document.createElement('div');
+                mark.className = `ruler-mark ${i%5===0 ? 'major' : ''}`;
+                mark.style.bottom = `${(i/15)*100}%`;
+                
+                if(i%5===0) {
+                    const label = document.createElement('span');
+                    label.innerText = i;
+                    label.className = "absolute right-8 text-xs font-mono font-bold -mt-2 text-slate-500 dark:text-slate-400";
+                    mark.appendChild(label);
+                }
+                ruler.appendChild(mark);
+            }
+        }
+        generateRuler();
+
+        // --- Theme Logic ---
+        function toggleTheme() {
+            state.darkMode = !state.darkMode;
+            const html = document.documentElement;
+            
+            if (state.darkMode) {
+                html.classList.add('dark');
+                themeIcon.classList.remove('fa-moon');
+                themeIcon.classList.add('fa-sun');
+            } else {
+                html.classList.remove('dark');
+                themeIcon.classList.remove('fa-sun');
+                themeIcon.classList.add('fa-moon');
+            }
+
+            // Re-render chart if it exists to fix colors
+            if (chart) {
+                renderChart();
+                // Add the result points again if we are in results phase
+                if (state.step >= 4) {
+                     chart.data.datasets.push({
+                        label: 'Falla Real',
+                        data: [{x: state.realBurnoutTime, y: 0}],
+                        backgroundColor: 'rgb(22, 163, 74)',
+                        pointRadius: 10,
+                        pointStyle: 'star'
+                    });
+                    chart.update();
+                }
+            }
+        }
+
+        // --- Configuration Logic ---
+        function updateDiameter(val) {
+            state.diameter = parseFloat(val);
+            document.getElementById('diameter-display').innerText = state.diameter.toFixed(1);
+            
+            // Map Diameter (1.5 - 4.0) to Width pixels (50px - 130px)
+            // 2.5cm default -> 80px
+            const pxWidth = state.diameter * 32; 
+            candleContainer.style.width = `${pxWidth}px`;
+            candleBase.style.width = `${pxWidth + 60}px`;
+        }
+        
+        // Initialize visuals
+        updateDiameter(2.5);
+
+        // --- Simulation Physics ---
+        function recalculatePhysics() {
+            const k = 1.125;
+            let baseRate = k / (state.diameter * state.diameter);
+            baseRate += (Math.random() * 0.02 - 0.01);
+            state.burnRate = baseRate;
+            state.realBurnoutTime = state.initialHeight / state.burnRate;
+        }
+
+        // --- Navigation Logic ---
+        function goToStep(step) {
+            if (step > state.maxStep) return;
+
+            state.step = step;
+            updateStepIndicator(step);
+
+            document.getElementById('instruction-card').classList.remove('hidden');
+            document.getElementById('results-area').classList.add('hidden');
+            document.getElementById('controls-step-1').classList.add('hidden');
+            document.getElementById('controls-step-2').classList.add('hidden');
+            document.getElementById('controls-step-3').classList.add('hidden');
+            
+            const graphContainer = document.getElementById('graph-container');
+            if (step >= 3) {
+                graphContainer.classList.remove('hidden');
+            } else {
+                graphContainer.classList.add('hidden');
+            }
+
+            if (step === 1) {
+                document.getElementById('controls-step-1').classList.remove('hidden');
+                document.getElementById('card-title').innerText = "Fase 1: Recolección de Datos";
+                document.getElementById('card-desc').innerHTML = "Configura tu vela y comienza. El tiempo se detendrá cada <strong>5 min</strong> para medir.";
+            } else if (step === 2) {
+                document.getElementById('controls-step-2').classList.remove('hidden');
+                document.getElementById('card-title').innerText = "Fase 2: Modelado Matemático";
+                document.getElementById('card-desc').innerText = "Utiliza los datos de la tabla para calcular la regresión lineal.";
+            } else if (step === 3) {
+                document.getElementById('controls-step-3').classList.remove('hidden');
+                document.getElementById('card-title').innerText = "Fase 3: Predicción de Falla";
+                document.getElementById('card-desc').innerText = "Basado en tu modelo, ¿cuánto tiempo durará la vela?";
+            } else if (step === 4) {
+                document.getElementById('instruction-card').classList.add('hidden'); 
+                document.getElementById('results-area').classList.remove('hidden');
+            }
+        }
+
+        function updateStepIndicator(step) {
+            for(let i=1; i<=4; i++) {
+                const el = document.getElementById(`step${i}-ind`);
+                el.classList.remove('text-indigo-600', 'dark:text-indigo-400', 'font-bold');
+                if (i <= state.maxStep) {
+                    el.classList.remove('step-disabled');
+                } else {
+                    el.classList.add('step-disabled');
+                }
+            }
+            const current = document.getElementById(`step${step}-ind`);
+            current.classList.add('text-indigo-600', 'dark:text-indigo-400', 'font-bold');
+            document.getElementById('progress-bar').style.width = `${(step-1)*33 + 10}%`;
+        }
+
+        // --- Main Loop ---
+
+        function updateCandleVisual(h) {
+            const maxPx = 200;
+            const percentage = (h / 15) * maxPx; 
+            candleObj.style.height = `${Math.max(0, percentage)}px`;
+            heightDisplay.innerText = Math.max(0, h).toFixed(2);
+        }
+
+        function toggleSimulation() {
+            if(state.isRunning) return; 
+            startSimulation();
+        }
+
+        function startSimulation() {
+            if (state.isRunning) return;
+            
+            // Lock configuration
+            diameterSlider.disabled = true;
+            diameterSlider.classList.add('opacity-50');
+
+            // Setup Physics based on selection
+            if(state.simTime === 0) {
+                recalculatePhysics();
+            }
+            
+            state.isRunning = true;
+            btnStart.classList.add('opacity-50', 'cursor-not-allowed');
+            btnStartText.innerText = "Simulando...";
+            flameGroup.classList.remove('opacity-0');
+            statusMsg.innerText = "Simulación en curso...";
+            statusMsg.className = "text-center text-sm font-semibold text-green-600 h-5";
+
+            if(state.simTime === 0 && state.measurements.length === 0) {
+                // First measurement at t=0
+                pauseForMeasurement();
+                return;
+            }
+
+            state.intervalId = setInterval(gameLoop, state.simSpeed);
+        }
+
+        function gameLoop() {
+            state.simTime += 0.5; 
+            
+            // Consumo basado en física calculada
+            let drop = state.burnRate * 0.5;
+            // Ruido aleatorio (viento, impurezas)
+            drop += (Math.random() * 0.005 - 0.0025);
+            
+            state.currentRealHeight -= drop;
+            
+            if (state.currentRealHeight <= 0) {
+                state.currentRealHeight = 0;
+                updateCandleVisual(0);
+                timerDisplay.innerText = state.simTime.toFixed(1) + " min";
+                endSimulation();
+                return;
+            }
+
+            updateCandleVisual(state.currentRealHeight);
+            timerDisplay.innerText = state.simTime.toFixed(1) + " min";
+
+            // Pausa en t = 5, 10, 15, 20, 25, 30
+            if (state.step === 1 && state.simTime <= 30 && state.simTime % 5 === 0) {
+                pauseForMeasurement();
+            }
+            
+            if (state.simTime > 30 && state.step === 1) {
+                finishSamplingPhase();
+            }
+        }
+
+        function pauseForMeasurement() {
+            clearInterval(state.intervalId);
+            state.isRunning = false;
+            state.isPausedForMeasurement = true;
+            
+            btnRecord.disabled = false;
+            btnRecord.classList.add('pulse-btn', 'bg-blue-700');
+            statusMsg.innerText = "¡TIEMPO! Registra la altura ahora.";
+            statusMsg.className = "text-center text-sm font-bold text-blue-600 dark:text-blue-400 h-5 animate-bounce";
+            
+            btnStart.classList.add('hidden'); 
+        }
+
+        function recordData() {
+            // Error humano
+            const error = (Math.random() * 0.15) - 0.075; 
+            let measuredH = state.currentRealHeight + error;
+            if (measuredH > 15) measuredH = 15;
+            if (measuredH < 0) measuredH = 0;
+            
+            const time = Math.round(state.simTime); 
+            
+            state.measurements.push({ t: time, h: measuredH });
+
+            if (state.measurements.length === 1) tableBody.innerHTML = ""; 
+            
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td class="px-4 py-2 font-mono text-slate-600 dark:text-slate-300 border-b dark:border-slate-600">${time}</td>
+                <td class="px-4 py-2 font-mono font-bold text-blue-600 dark:text-blue-400 border-b dark:border-slate-600">${measuredH.toFixed(2)}</td>
+            `;
+            row.className = "bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 transition fade-in";
+            tableBody.appendChild(row);
+            
+            tableBody.lastElementChild.scrollIntoView({behavior: "smooth"});
+            document.getElementById('sample-count').innerText = state.measurements.length;
+
+            btnRecord.disabled = true;
+            btnRecord.classList.remove('pulse-btn', 'bg-blue-700');
+            btnStart.classList.remove('hidden');
+            
+            state.isPausedForMeasurement = false;
+
+            if (time >= 30) {
+                finishSamplingPhase();
+            } else {
+                startSimulation();
+            }
+        }
+
+        function finishSamplingPhase() {
+            clearInterval(state.intervalId); 
+            state.isRunning = false;
+            
+            statusMsg.innerText = "Muestreo completado.";
+            statusMsg.className = "text-center text-sm font-semibold text-slate-500 h-5";
+            btnStart.disabled = true;
+            btnStart.classList.add('hidden');
+            btnRecord.classList.add('hidden');
+            diameterSlider.disabled = true;
+
+            advanceToStep2();
+        }
+
+        function endSimulation() {
+            clearInterval(state.intervalId);
+            state.isRunning = false;
+            flameGroup.classList.add('opacity-0');
+            timerDisplay.innerText = "AGOTADA";
+            timerDisplay.classList.add('text-red-500');
+            statusMsg.innerText = "La vela se ha consumido.";
+        }
+
+        function advanceToStep2() {
+            state.maxStep = Math.max(state.maxStep, 2);
+            goToStep(2);
+        }
+
+        // --- Math & Charting ---
+
+        let chart;
+        let modelM = 0;
+        let modelB = 0;
+
+        function calculateModel() {
+            const n = state.measurements.length;
+            let sumT = 0, sumH = 0, sumTH = 0, sumT2 = 0;
+
+            state.measurements.forEach(pt => {
+                sumT += pt.t;
+                sumH += pt.h;
+                sumTH += (pt.t * pt.h);
+                sumT2 += (pt.t * pt.t);
+            });
+
+            modelM = (n * sumTH - sumT * sumH) / (n * sumT2 - sumT * sumT);
+            modelB = (sumH - modelM * sumT) / n;
+
+            renderChart();
+            
+            state.maxStep = Math.max(state.maxStep, 3);
+            goToStep(3);
+            
+            const equationStr = `h(t) = ${modelM.toFixed(4)}t + ${modelB.toFixed(2)}`;
+            document.getElementById('equation-display-mini').innerText = equationStr;
+            document.getElementById('final-equation').innerText = equationStr;
+            document.getElementById('slope-meaning').innerText = `${Math.abs(modelM).toFixed(3)} cm/min`;
+        }
+
+        function renderChart() {
+            const ctx = document.getElementById('myChart').getContext('2d');
+            
+            if (chart) chart.destroy();
+
+            const lineData = [
+                {x: 0, y: modelB},
+                {x: -modelB/modelM, y: 0}
+            ];
+            
+            // Determine colors based on theme
+            const gridColor = state.darkMode ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.1)';
+            const textColor = state.darkMode ? '#e2e8f0' : '#475569';
+
+            chart = new Chart(ctx, {
+                type: 'scatter',
+                data: {
+                    datasets: [{
+                        label: 'Mediciones',
+                        data: state.measurements.map(m => ({x: m.t, y: m.h})),
+                        backgroundColor: 'rgba(37, 99, 235, 0.6)',
+                        pointRadius: 6,
+                        pointHoverRadius: 8
+                    }, {
+                        label: 'Modelo Lineal',
+                        data: lineData,
+                        type: 'line',
+                        borderColor: 'rgba(220, 38, 38, 0.8)',
+                        borderWidth: 2,
+                        pointRadius: 0,
+                        fill: false,
+                        borderDash: [5, 5]
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: { labels: { color: textColor } }
+                    },
+                    scales: {
+                        x: { 
+                            type: 'linear', 
+                            position: 'bottom', 
+                            title: {display: true, text: 'Tiempo (min)', color: textColor},
+                            grid: { color: gridColor },
+                            ticks: { color: textColor }
+                        },
+                        y: { 
+                            beginAtZero: true, 
+                            title: {display: true, text: 'Altura (cm)', color: textColor},
+                            grid: { color: gridColor },
+                            ticks: { color: textColor }
+                        }
+                    }
+                }
+            });
+        }
+
+        function verifyPrediction() {
+            const userVal = parseFloat(document.getElementById('user-prediction').value);
+            if(isNaN(userVal)) {
+                alert("Por favor ingresa un número válido.");
+                return;
+            }
+
+            const theoretical = -modelB / modelM;
+            const actual = state.realBurnoutTime;
+            const error = Math.abs((userVal - actual) / actual) * 100;
+            
+            state.maxStep = Math.max(state.maxStep, 4);
+            goToStep(4);
+
+            document.getElementById('real-fail-time').innerText = actual.toFixed(2) + " min";
+            document.getElementById('error-percent').innerText = error.toFixed(2) + " %";
+            
+            chart.data.datasets.push({
+                label: 'Falla Real',
+                data: [{x: actual, y: 0}],
+                backgroundColor: 'rgb(22, 163, 74)',
+                pointRadius: 10,
+                pointStyle: 'star'
+            });
+            chart.update();
+
+            animateBurnToZero();
+        }
+
+        function animateBurnToZero() {
+            if(state.currentRealHeight <= 0) return;
+            state.isRunning = true;
+            flameGroup.classList.remove('opacity-0');
+            state.intervalId = setInterval(() => {
+                state.simTime += 1;
+                state.currentRealHeight -= (state.burnRate * 1);
+                updateCandleVisual(state.currentRealHeight);
+                timerDisplay.innerText = state.simTime.toFixed(1) + " min";
+                if(state.currentRealHeight <= 0) {
+                   endSimulation();
+                }
+            }, 10);
+        }
+
+    </script>
+</body>
+</html>

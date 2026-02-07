@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>El Regulador - Juego de Basilea</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    
+    <!-- Babel para compilar JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <!-- Google Font (Inter) -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        /* Animaciones personalizadas */
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .fade-in { animation: fadeIn 0.3s ease-out forwards; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <!-- Script del Juego -->
+    <script type="text/babel" data-type="module">
+        import { useState, useEffect } from 'https://esm.sh/react@18.2.0';
+        import { createRoot } from 'https://esm.sh/react-dom@18.2.0/client';
+        // Importamos los iconos de lucide-react desde esm.sh
+        import { 
+            Shield, TrendingUp, AlertTriangle, BookOpen, CheckCircle, XCircle, 
+            DollarSign, Activity, RefreshCcw, Landmark, Sun, Moon, Sparkles, MessageSquare 
+        } from 'https://esm.sh/lucide-react@0.292.0';
+        
+        // Importamos el SDK de Google AI
+        import { GoogleGenerativeAI } from 'https://esm.sh/@google/generative-ai';
+
+        // --- DATA & CONTENT ---
+        const levels = [
+            {
+                id: 1,
+                accord: "Basilea I",
+                year: "1988",
+                keyFocus: "Riesgo de Crédito",
+                color: "from-blue-600 to-blue-400",
+                description: "El inicio de la regulación global. Enfoque simple en la solvencia."
+            },
+            {
+                id: 2,
+                accord: "Basilea II",
+                year: "2004",
+                keyFocus: "3 Pilares + Riesgo Operacional",
+                color: "from-purple-600 to-purple-400",
+                description: "Mayor sensibilidad al riesgo. Introducción de supervisión y disciplina de mercado."
+            },
+            {
+                id: 3,
+                accord: "Basilea III",
+                year: "2010/2013",
+                keyFocus: "Liquidez y Apalancamiento",
+                color: "from-emerald-600 to-emerald-400",
+                description: "Respuesta a la crisis de 2008. Colchones de capital y ratios de liquidez."
+            }
+        ];
+
+        // Base de datos completa de 100 preguntas
+        const ALL_CHALLENGES = [
+            // BASILEA I (ID: 1)
+            { id: 101, text: "Introducción del Ratio Cooke (8% de capital mínimo).", category: "Concepto Clave", correctAccord: 1, explanation: "Fue la piedra angular de Basilea I, estableciendo que el capital debía ser al menos el 8% de los activos ponderados por riesgo." },
+            { id: 102, text: "Enfoque casi exclusivo en el Riesgo de Crédito.", category: "Alcance", correctAccord: 1, explanation: "Basilea I ignoraba en gran medida otros riesgos como el operacional o el de mercado en su inicio." },
+            { id: 103, text: "Ponderación de riesgo del 0% para deuda soberana de la OCDE.", category: "Ponderaciones", correctAccord: 1, explanation: "Basilea I asumía que los gobiernos de la OCDE no tenían riesgo de impago." },
+            { id: 104, text: "Ponderación de riesgo del 50% para hipotecas residenciales.", category: "Ponderaciones", correctAccord: 1, explanation: "Se consideraba que las hipotecas tenían la mitad de riesgo que un préstamo corporativo normal." },
+            { id: 105, text: "Ponderación de riesgo del 100% para préstamos al sector privado (corporativos).", category: "Ponderaciones", correctAccord: 1, explanation: "Cualquier empresa, sin importar su calificación crediticia, tenía el mismo peso de riesgo." },
+            { id: 106, text: "Definición básica de Capital Tier 1 (Capital Básico) y Tier 2 (Suplementario).", category: "Capital", correctAccord: 1, explanation: "Basilea I introdujo esta distinción fundamental entre capital de alta calidad y deuda subordinada." },
+            { id: 107, text: "Publicado por el Comité de Basilea en 1988.", category: "Historia", correctAccord: 1, explanation: "El documento original se firmó en 1988 tras las crisis bancarias de los 80." },
+            { id: 108, text: "Implementación plena en el G-10 para finales de 1992.", category: "Fechas", correctAccord: 1, explanation: "Se dio un periodo de transición de 4 años para que los bancos se adaptaran." },
+            { id: 109, text: "Criticado por promover el 'arbitraje regulatorio' debido a sus categorías rígidas.", category: "Crítica", correctAccord: 1, explanation: "Los bancos movían activos a categorías de menor riesgo sin reducir el riesgo real." },
+            { id: 110, text: "No distinguía entre un préstamo a una empresa AAA y una empresa B.", category: "Limitaciones", correctAccord: 1, explanation: "Ambas tenían una ponderación del 100%, lo que era una gran falla de sensibilidad al riesgo." },
+            { id: 111, text: "Capital mínimo total / Activos Ponderados por Riesgo >= 8%.", category: "Fórmula", correctAccord: 1, explanation: "La ecuación fundamental que definió la solvencia bancaria por décadas." },
+            { id: 112, text: "Tratamiento simple de las exposiciones fuera de balance.", category: "Metodología", correctAccord: 1, explanation: "Se usaban factores de conversión de crédito básicos para incluir avales y garantías." },
+            { id: 113, text: "Creación de un 'level playing field' para bancos internacionales.", category: "Objetivo", correctAccord: 1, explanation: "El objetivo era evitar que bancos japoneses o europeos compitieran deslealmente con menos capital." },
+            { id: 114, text: "Solo consideraba riesgo de crédito y, posteriormente (1996), riesgo de mercado.", category: "Evolución", correctAccord: 1, explanation: "La enmienda de 1996 se considera parte del marco extendido de Basilea I antes de llegar al II." },
+            { id: 115, text: "Categorías de riesgo fijas: 0%, 10%, 20%, 50%, 100%.", category: "Metodología", correctAccord: 1, explanation: "El sistema de 'buckets' o cubos era la característica visual más clara de Basilea I." },
+            { id: 116, text: "Ponderación del 20% para bancos de la OCDE.", category: "Ponderaciones", correctAccord: 1, explanation: "Los préstamos interbancarios en la OCDE requerían menos capital que los corporativos." },
+            { id: 117, text: "Reconocimiento limitado de colaterales y garantías.", category: "Mitigación", correctAccord: 1, explanation: "Solo reconocía formas muy específicas y líquidas de garantía." },
+            { id: 118, text: "El denominador del ratio de solvencia solo suma APRs (Activos Ponderados por Riesgo).", category: "Matemática", correctAccord: 1, explanation: "El enfoque estaba totalmente en ajustar el tamaño de los activos según su riesgo." },
+            { id: 119, text: "Surgió tras la crisis de la deuda latinoamericana de los 80.", category: "Contexto", correctAccord: 1, explanation: "El miedo a que los bancos occidentales quebraran por impagos soberanos impulsó el acuerdo." },
+            { id: 120, text: "Simplicidad: Podía calcularse casi manualmente.", category: "Características", correctAccord: 1, explanation: "A diferencia de sus sucesores, no requería computadoras avanzadas ni modelos estocásticos." },
+
+            // BASILEA II (ID: 2)
+            { id: 201, text: "Estructura basada en TRES PILARES fundamentales.", category: "Estructura", correctAccord: 2, explanation: "El cambio más icónico: Requerimientos (Pilar 1), Supervisión (Pilar 2), Disciplina (Pilar 3)." },
+            { id: 202, text: "Introducción explícita de capital por Riesgo Operacional.", category: "Novedad", correctAccord: 2, explanation: "Se reconoció que fallos informáticos, fraudes o desastres legales requieren capital." },
+            { id: 203, text: "Enfoque IRB (Internal Ratings-Based) para riesgo de crédito.", category: "Metodología", correctAccord: 2, explanation: "Permitió a los bancos usar sus propios modelos internos para estimar la probabilidad de impago." },
+            { id: 204, text: "Uso de calificaciones de agencias externas (S&P, Moody's) para ponderar riesgo.", category: "Metodología", correctAccord: 2, explanation: "En el método estándar, una empresa AAA ya no ponderaba igual que una B-." },
+            { id: 205, text: "Pilar 2: Examen Supervisor (ICAAP).", category: "Pilares", correctAccord: 2, explanation: "Los reguladores nacionales deben evaluar si los bancos tienen capital suficiente para sus riesgos específicos." },
+            { id: 206, text: "Pilar 3: Disciplina de Mercado y Transparencia.", category: "Pilares", correctAccord: 2, explanation: "Obligación de revelar información detallada al público para que el mercado 'castigue' o 'premie'." },
+            { id: 207, text: "Conceptos de PD (Probabilidad de Default) y LGD (Loss Given Default).", category: "Modelos", correctAccord: 2, explanation: "Variables clave introducidas en los modelos IRB para calcular capital preciso." },
+            { id: 208, text: "Enfoque de Indicador Básico (BIA) para Riesgo Operacional.", category: "Riesgo Op", correctAccord: 2, explanation: "Método simple: 15% del promedio de ingresos brutos de los últimos 3 años." },
+            { id: 209, text: "Publicado en 2004.", category: "Fechas", correctAccord: 2, explanation: "Tras años de consultas, el texto final se lanzó en junio de 2004." },
+            { id: 210, text: "Mayor sensibilidad al riesgo, pero mayor complejidad.", category: "Características", correctAccord: 2, explanation: "Buscaba solucionar la rigidez de Basilea I, pero hizo los cálculos mucho más difíciles." },
+            { id: 211, text: "Tratamiento específico para titulizaciones (securitization).", category: "Instrumentos", correctAccord: 2, explanation: "Introdujo reglas complejas para los tramos de bonos titulizados." },
+            { id: 212, text: "Método AMA (Advanced Measurement Approach) para Riesgo Operacional.", category: "Riesgo Op", correctAccord: 2, explanation: "Permitía usar modelos estadísticos propios para calcular pérdidas operacionales extremas." },
+            { id: 213, text: "EAD (Exposure at Default) como componente del riesgo.", category: "Modelos", correctAccord: 2, explanation: "Estimar cuánto dinero deberá el cliente en el momento exacto en que deje de pagar." },
+            { id: 214, text: "Distinción entre IRB Fundación e IRB Avanzado.", category: "Metodología", correctAccord: 2, explanation: "En Fundación, el banco estima la PD; en Avanzado, estima PD, LGD y EAD." },
+            { id: 215, text: "Criticado por ser procíclico.", category: "Crítica", correctAccord: 2, explanation: "En crisis, los modelos suben el riesgo y exigen más capital, reduciendo el crédito y empeorando la crisis." },
+            { id: 216, text: "El Riesgo de Mercado se mantiene (heredado de la enmienda de 1996).", category: "Riesgo Mercado", correctAccord: 2, explanation: "Se integró formalmente el riesgo de mercado en el Pilar 1." },
+            { id: 217, text: "Maturity (M) o plazo como factor de ajuste en modelos avanzados.", category: "Modelos", correctAccord: 2, explanation: "Préstamos a más largo plazo requerían más capital en los modelos IRB." },
+            { id: 218, text: "Enfoque en la gestión activa del riesgo, no solo en cumplimiento.", category: "Filosofía", correctAccord: 2, explanation: "Incentivaba a los bancos a mejorar sus sistemas de gestión para ahorrar capital." },
+            { id: 219, text: "No llegó a implementarse plenamente en EE.UU. antes de la crisis de 2008.", category: "Historia", correctAccord: 2, explanation: "Mientras Europa lo adoptó rápido, EE.UU. fue muy lento, lo que generó disparidad." },
+            { id: 220, text: "Ponderaciones de riesgo variables: 20%, 50%, 100%, 150% según rating.", category: "Estándar", correctAccord: 2, explanation: "A diferencia de Basilea I, aquí la calificación externa dictaba el porcentaje exacto." },
+            { id: 221, text: "Reconocimiento de técnicas avanzadas de mitigación de riesgo (derivados, netting).", category: "Mitigación", correctAccord: 2, explanation: "Reglas más sofisticadas para reducir capital si se usaban coberturas." },
+            { id: 222, text: "SREP (Supervisory Review and Evaluation Process).", category: "Pilar 2", correctAccord: 2, explanation: "El proceso mediante el cual el supervisor evalúa el perfil de riesgo del banco." },
+            { id: 223, text: "Se le acusó de confiar demasiado en las agencias de calificación.", category: "Crítica", correctAccord: 2, explanation: "La crisis de 2008 demostró que los ratings externos a veces fallaban estrepitosamente." },
+            { id: 224, text: "Introducción del VaR (Value at Risk) para requisitos regulatorios.", category: "Riesgo Mercado", correctAccord: 2, explanation: "Uso de modelos estadísticos para medir la máxima pérdida esperada en trading." },
+            { id: 225, text: "Convergencia regulatoria internacional de modelos complejos.", category: "Objetivo", correctAccord: 2, explanation: "Tratar de estandarizar cómo se usaban las matemáticas financieras en la banca global." },
+
+            // BASILEA III (ID: 3)
+            { id: 301, text: "Introducción del LCR (Liquidity Coverage Ratio).", category: "Liquidez", correctAccord: 3, explanation: "Ratio para asegurar activos líquidos de alta calidad para sobrevivir 30 días de estrés." },
+            { id: 302, text: "Introducción del NSFR (Net Stable Funding Ratio).", category: "Liquidez", correctAccord: 3, explanation: "Ratio estructural para asegurar financiación estable a largo plazo (1 año)." },
+            { id: 303, text: "Ratio de Apalancamiento (Leverage Ratio) del 3% como 'backstop'.", category: "Apalancamiento", correctAccord: 3, explanation: "Un límite simple (Capital / Activos Totales) que no depende del riesgo de los activos." },
+            { id: 304, text: "Colchón de Conservación de Capital (2.5%).", category: "Capital", correctAccord: 3, explanation: "Capital extra obligatorio que, si se pierde, restringe el pago de dividendos y bonos." },
+            { id: 305, text: "Colchón Contracíclico (0% - 2.5%).", category: "Macroeconomía", correctAccord: 3, explanation: "Capital extra que los reguladores activan cuando hay un boom crediticio excesivo." },
+            { id: 306, text: "Aumento de la calidad del capital: Énfasis en CET1 (Common Equity Tier 1).", category: "Capital", correctAccord: 3, explanation: "Se eliminaron híbridos de mala calidad; ahora el capital duro (acciones + reservas) es lo principal." },
+            { id: 307, text: "Mínimo de CET1 sube al 4.5% (antes era implícitamente menor).", category: "Capital", correctAccord: 3, explanation: "El núcleo duro del capital se reforzó significativamente." },
+            { id: 308, text: "Recargo de capital para G-SIBs (Bancos Sistémicos Globales).", category: "Sistémico", correctAccord: 3, explanation: "Los bancos 'demasiado grandes para caer' deben tener entre 1% y 3.5% de capital extra." },
+            { id: 309, text: "Respuesta directa a la Crisis Financiera de 2008 (Lehman Brothers).", category: "Origen", correctAccord: 3, explanation: "Su diseño busca corregir todo lo que falló en 2008 (liquidez, apalancamiento, calidad de capital)." },
+            { id: 310, text: "CVA (Credit Valuation Adjustment) capital charge.", category: "Riesgo Contraparte", correctAccord: 3, explanation: "Nuevo cargo de capital por el riesgo de que se deteriore la calidad crediticia de derivados OTC." },
+            { id: 311, text: "Publicación inicial en 2010, revisiones posteriores.", category: "Fechas", correctAccord: 3, explanation: "El marco general salió en 2010, pero se afinó hasta su implementación gradual (2013-2019)." },
+            { id: 312, text: "Eliminación gradual de instrumentos Tier 1 y Tier 2 que no absorben pérdidas.", category: "Capital", correctAccord: 3, explanation: "Muchos bonos híbridos antiguos dejaron de contar como capital regulatorio." },
+            { id: 313, text: "Implementación progresiva (phased-in) hasta 2019 (o más tarde).", category: "Transición", correctAccord: 3, explanation: "Para no ahogar el crédito, se dieron muchos años para alcanzar los nuevos ratios." },
+            { id: 314, text: "Monitorización de la liquidez intradía.", category: "Liquidez", correctAccord: 3, explanation: "Gestión mucho más granular del efectivo necesario durante el día operativo." },
+            { id: 315, text: "Revisión Fundamental del Libro de Negociación (FRTB).", category: "Riesgo Mercado", correctAccord: 3, explanation: "A veces llamado 'Basilea IV', es una reforma profunda al riesgo de mercado dentro del marco de Basilea III." },
+            { id: 316, text: "Output Floor (Suelo de resultados) del 72.5%.", category: "Modelos", correctAccord: 3, explanation: "Limita cuánto capital pueden ahorrarse los bancos usando modelos internos frente al método estándar." },
+            { id: 317, text: "Enfoque macroprudencial.", category: "Filosofía", correctAccord: 3, explanation: "No solo mira la salud de un banco individual, sino la estabilidad de todo el sistema financiero." },
+            { id: 318, text: "Mayor correlación de activos (AVC) para grandes instituciones financieras.", category: "Sistémico", correctAccord: 3, explanation: "Ajuste técnico para reflejar que los grandes bancos tienden a caer juntos." },
+            { id: 319, text: "Definición estricta de HQLA (High Quality Liquid Assets).", category: "Liquidez", correctAccord: 3, explanation: "Solo efectivo, reservas en banco central y deuda soberana de alta calidad cuentan para el LCR." },
+            { id: 320, text: "Colchón contra Riesgo Sistémico (Systemic Risk Buffer).", category: "Macroeconomía", correctAccord: 3, explanation: "Herramienta flexible para que reguladores nacionales protejan sectores específicos." },
+            { id: 321, text: "Bail-in debt y capacidad de absorción de pérdidas (TLAC/MREL).", category: "Resolución", correctAccord: 3, explanation: "Mecanismos para que bonistas y accionistas paguen el rescate, no los contribuyentes." },
+            { id: 322, text: "Pruebas de estrés (Stress Testing) regular y riguroso.", category: "Supervisión", correctAccord: 3, explanation: "Aunque existían antes, Basilea III las institucionalizó como herramienta clave de capital." },
+            { id: 323, text: "Capital Total mínimo incluyendo colchón de conservación: 10.5%.", category: "Cifras", correctAccord: 3, explanation: "8% mínimo + 2.5% conservación = 10.5% como nuevo estándar de facto." },
+            { id: 324, text: "Riesgo de Paso (Step-in Risk).", category: "Riesgo", correctAccord: 3, explanation: "Riesgo de que un banco tenga que rescatar entidades no consolidadas por reputación." },
+            { id: 325, text: "Reducción de la dependencia de calificaciones crediticias externas.", category: "Tendencia", correctAccord: 3, explanation: "Búsqueda de métodos estándar más robustos que no dependan ciegamente de Moody's o S&P." },
+            { id: 326, text: "Tratamiento más estricto de los DTA (Activos por Impuestos Diferidos).", category: "Capital", correctAccord: 3, explanation: "Se limitó cuánto de estos activos contables pueden contar como capital real." },
+            { id: 327, text: "Standardized Approach for Counterparty Credit Risk (SA-CCR).", category: "Riesgo Contraparte", correctAccord: 3, explanation: "Nuevo método estándar más sensible al riesgo para calcular derivados." },
+            { id: 328, text: "Grandes Exposiciones (Large Exposures): Límite del 25% del capital Tier 1.", category: "Concentración", correctAccord: 3, explanation: "Ningún banco puede prestar más del 25% de su capital básico a una sola contraparte." },
+            { id: 329, text: "Preocupación por la 'Banca en la Sombra' (Shadow Banking).", category: "Contexto", correctAccord: 3, explanation: "Regulación diseñada para evitar que el riesgo se fugue a entidades no reguladas." },
+            { id: 330, text: "Ratio Tier 1 mínimo sube del 4% al 6%.", category: "Cifras", correctAccord: 3, explanation: "Aumento directo en la calidad y cantidad del capital base requerido." },
+
+            // MIXTOS / CONCEPTOS GENERALES (Asignados a su origen más fuerte)
+            { id: 401, text: "Ratio de Solvencia del 8% sobre activos ponderados.", category: "Concepto Fundacional", correctAccord: 1, explanation: "Es la regla de oro que nació en Basilea I." },
+            { id: 402, text: "Validación de modelos internos (Backtesting).", category: "Modelos", correctAccord: 2, explanation: "Requisito clave de Basilea II para permitir el uso de modelos propios." },
+            { id: 403, text: "Ratio de Financiación Estable Neta.", category: "Liquidez", correctAccord: 3, explanation: "Es el nombre en español del NSFR de Basilea III." },
+            { id: 404, text: "Ponderación del 100% para deuda corporativa sin rating.", category: "Estándar", correctAccord: 2, explanation: "En Basilea II Estándar, si no hay rating, se trata como 100% (igual que Basilea I)." },
+            { id: 405, text: "Estabilidad financiera global como bien público.", category: "Filosofía", correctAccord: 3, explanation: "El cambio de mentalidad post-2008 de Basilea III." },
+            { id: 406, text: "Club de los G-10.", category: "Actores", correctAccord: 1, explanation: "El grupo de países que originalmente impulsó Basilea I." },
+            { id: 407, text: "Operational Risk Capital Charge.", category: "Inglés", correctAccord: 2, explanation: "Término introducido en Basilea II." },
+            { id: 408, text: "Common Equity Tier 1 (CET1).", category: "Definición", correctAccord: 3, explanation: "El concepto estrella de calidad de capital de Basilea III." },
+            { id: 409, text: "Incentivos para la compensación centralizada (CCPs).", category: "Derivados", correctAccord: 3, explanation: "Basilea III favorece que los derivados pasen por cámaras de compensación." },
+            { id: 410, text: "Deducción del fondo de comercio (Goodwill) del capital.", category: "Contabilidad", correctAccord: 3, explanation: "Basilea III endureció estas deducciones para asegurar que el capital sea tangible." },
+            { id: 411, text: "Factores de conversión de crédito (CCF) más granulares.", category: "Fuera de Balance", correctAccord: 2, explanation: "Basilea II mejoró cómo se calculaban las líneas de crédito no usadas." },
+            { id: 412, text: "Definición de 'Default': 90 días de impago.", category: "Definición", correctAccord: 2, explanation: "Estandarización clave para los modelos IRB de Basilea II." },
+            { id: 413, text: "Ponderación del 35% para hipotecas residenciales (Método Estándar).", category: "Ponderaciones", correctAccord: 2, explanation: "Basilea II bajó el peso de las hipotecas del 50% (Basilea I) al 35%." },
+            { id: 414, text: "Ponderación del 75% para cartera minorista (Retail).", category: "Ponderaciones", correctAccord: 2, explanation: "Basilea II reconoció la diversificación del crédito al consumo bajando su peso." },
+            { id: 415, text: "Mitigantes de riesgo: Netting de balance.", category: "Técnica", correctAccord: 2, explanation: "Reconocimiento formal en Basilea II para reducir capital." }
+        ];
+
+        // --- COMPONENTS ---
+
+        const Card = ({ title, children, className = "", isDarkMode }) => (
+        <div className={`${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200 shadow-lg'} border rounded-xl p-6 transition-colors duration-300 ${className}`}>
+            {title && <h3 className={`${isDarkMode ? 'text-slate-400' : 'text-slate-500'} text-sm font-bold uppercase tracking-wider mb-2`}>{title}</h3>}
+            {children}
+        </div>
+        );
+
+        const ProgressBar = ({ value, max, label, colorClass, isDarkMode }) => {
+        const percentage = Math.max(0, Math.min(100, (value / max) * 100));
+        return (
+            <div className="w-full">
+            <div className="flex justify-between mb-1">
+                <span className={`text-xs font-medium ${isDarkMode ? 'text-slate-300' : 'text-slate-600'}`}>{label}</span>
+                <span className={`text-xs font-medium ${isDarkMode ? 'text-slate-300' : 'text-slate-600'}`}>{Math.round(percentage)}%</span>
+            </div>
+            <div className={`w-full ${isDarkMode ? 'bg-slate-700' : 'bg-slate-200'} rounded-full h-2.5`}>
+                <div 
+                className={`h-2.5 rounded-full transition-all duration-500 ${colorClass}`} 
+                style={{ width: `${percentage}%` }}
+                ></div>
+            </div>
+            </div>
+        );
+        };
+
+        const ThemeToggle = ({ isDarkMode, toggleTheme }) => (
+        <button 
+            onClick={toggleTheme}
+            className={`p-2 rounded-full transition-all duration-300 ${
+            isDarkMode 
+                ? 'bg-slate-800 text-yellow-400 hover:bg-slate-700 border border-slate-700' 
+                : 'bg-white text-orange-500 hover:bg-slate-100 border border-slate-200 shadow-sm'
+            }`}
+            title={isDarkMode ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
+        >
+            {isDarkMode ? <Sun size={20} /> : <Moon size={20} />}
+        </button>
+        );
+
+        // --- MAIN GAME COMPONENT ---
+
+        function BaselGame() {
+        const [gameState, setGameState] = useState('start'); // start, playing, feedback, end
+        const [solvency, setSolvency] = useState(100);
+        const [score, setScore] = useState(0);
+        const [currentCardIndex, setCurrentCardIndex] = useState(0);
+        const [shuffledChallenges, setShuffledChallenges] = useState([]);
+        const [feedback, setFeedback] = useState(null); // { correct: boolean, explanation: string, selected: id }
+        const [isDarkMode, setIsDarkMode] = useState(true);
+
+        // AI State
+        const [aiLoading, setAiLoading] = useState(false);
+        const [aiResponse, setAiResponse] = useState("");
+        const [showAiResponse, setShowAiResponse] = useState(false);
+        const apiKey = ""; // API Key injected by environment or user must add here
+
+        // Sound effects logic (mocked visually)
+        const [animating, setAnimating] = useState(false);
+
+        // Logic to select 10 random challenges from the pool of 100+
+        useEffect(() => {
+            if (gameState === 'start') {
+            const selectedChallenges = [...ALL_CHALLENGES]
+                .sort(() => Math.random() - 0.5) // Shuffle full deck
+                .slice(0, 10); // Take first 10
+            setShuffledChallenges(selectedChallenges);
+            setAiResponse("");
+            setShowAiResponse(false);
+            }
+        }, [gameState]);
+
+        const toggleTheme = () => setIsDarkMode(!isDarkMode);
+
+        // --- GEMINI API HELPERS ---
+        const callGemini = async (prompt) => {
+            if (!apiKey) {
+                setAiResponse("⚠️ Nota: Para usar la IA, necesitas editar este archivo HTML y agregar tu API Key de Google Gemini en la variable 'apiKey'.");
+                setShowAiResponse(true);
+                return;
+            }
+
+            setAiLoading(true);
+            setShowAiResponse(true);
+            setAiResponse(""); // Clear previous
+
+            try {
+            const genAI = new GoogleGenerativeAI(apiKey);
+            const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash-preview-09-2025" });
+            
+            const result = await model.generateContent({
+                contents: [{ role: "user", parts: [{ text: prompt }] }],
+            });
+            
+            const response = await result.response;
+            setAiResponse(response.text());
+            } catch (error) {
+            console.error("Error calling Gemini API:", error);
+            setAiResponse("Lo siento, no pude conectar con el servidor de análisis regulatorio (API Error). Intenta de nuevo.");
+            } finally {
+            setAiLoading(false);
+            }
+        };
+
+        const handleConsultAI = (challenge, explanation) => {
+            const prompt = `Actúa como un profesor experto en ingeniería financiera. 
+            Explica de forma breve (máximo 80 palabras) y sencilla el siguiente concepto de los Acuerdos de Basilea: "${challenge.text}".
+            Usa una analogía del mundo real para que un estudiante lo entienda mejor.
+            Contexto adicional: ${explanation}`;
+            callGemini(prompt);
+        };
+
+        const handleGenerateStudyPlan = () => {
+            const prompt = `Un estudiante de ingeniería financiera acaba de terminar un juego sobre los Acuerdos de Basilea (I, II y III).
+            Su puntaje final fue: ${score} puntos.
+            Su solvencia bancaria final fue: ${solvency}% (donde <60% es riesgo de quiebra).
+            
+            Genera 3 consejos breves, directos y motivadores para que mejore su comprensión de la regulación bancaria.
+            Usa emojis y un tono profesional pero alentador.`;
+            callGemini(prompt);
+        };
+
+
+        // Helper classes based on theme
+        const bgClass = isDarkMode ? "bg-slate-900" : "bg-slate-50";
+        const textClass = isDarkMode ? "text-white" : "text-slate-900";
+        const subTextClass = isDarkMode ? "text-slate-400" : "text-slate-500";
+        const descTextClass = isDarkMode ? "text-slate-300" : "text-slate-600";
+        const cardBgClass = isDarkMode ? "bg-slate-800 border-slate-700" : "bg-white border-slate-200 shadow-md";
+
+        const handleStart = () => {
+            setGameState('playing');
+            setSolvency(100);
+            setScore(0);
+            setCurrentCardIndex(0);
+            setAiResponse("");
+            setShowAiResponse(false);
+        };
+
+        const handleSelection = (accordId) => {
+            const currentChallenge = shuffledChallenges[currentCardIndex];
+            const isCorrect = currentChallenge.correctAccord === accordId;
+            
+            setAnimating(true);
+            
+            // Construct feedback object
+            const result = {
+            correct: isCorrect,
+            explanation: currentChallenge.explanation,
+            selected: accordId,
+            correctId: currentChallenge.correctAccord,
+            challenge: currentChallenge // Pass full object for AI context
+            };
+
+            setFeedback(result);
+            setGameState('feedback');
+            setAiResponse(""); // Reset AI for new turn
+            setShowAiResponse(false);
+
+            if (isCorrect) {
+            setScore(prev => prev + 100);
+            setSolvency(prev => Math.min(100, prev + 5)); // Bonus solvency
+            } else {
+            setSolvency(prev => Math.max(0, prev - 25)); // Penalty
+            }
+        };
+
+        const handleNext = () => {
+            setFeedback(null);
+            setAnimating(false);
+            setAiResponse("");
+            setShowAiResponse(false);
+            
+            if (solvency <= 0) {
+            setGameState('end');
+            return;
+            }
+
+            if (currentCardIndex + 1 < shuffledChallenges.length) {
+            setCurrentCardIndex(prev => prev + 1);
+            setGameState('playing');
+            } else {
+            setGameState('end');
+            }
+        };
+
+        // --- RENDERS ---
+
+        if (gameState === 'start') {
+            return (
+            <div className={`min-h-screen ${bgClass} ${textClass} font-sans flex items-center justify-center p-4 transition-colors duration-300`}>
+                <div className="absolute top-4 right-4">
+                <ThemeToggle isDarkMode={isDarkMode} toggleTheme={toggleTheme} />
+                </div>
+                <div className="max-w-2xl w-full space-y-8">
+                <div className="text-center space-y-4">
+                    <div className={`inline-block p-4 rounded-full ${isDarkMode ? 'bg-blue-600/20' : 'bg-blue-100'} mb-4`}>
+                    <Landmark size={64} className="text-blue-500" />
+                    </div>
+                    <h1 className="text-5xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-blue-500 to-emerald-500">
+                    El Regulador
+                    </h1>
+                    <h2 className={`text-2xl ${subTextClass}`}>Desafío de Acuerdos de Basilea</h2>
+                    <p className={`text-lg ${descTextClass} max-w-lg mx-auto`}>
+                    Eres el Director de Riesgos (CRO). Tu misión es clasificar correctamente las normativas para mantener la solvencia del banco.
+                    </p>
+                    <p className={`text-sm ${subTextClass}`}>
+                    Cuidado: Clasificar mal un riesgo reduce tu índice de solvencia. Si llega a 0%, el banco quiebra.
+                    </p>
+                    <div className={`text-xs mt-4 py-1 px-3 rounded-full inline-block ${isDarkMode ? 'bg-slate-800' : 'bg-slate-200'}`}>
+                    Base de datos cargada: {ALL_CHALLENGES.length} preguntas disponibles
+                    </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    {levels.map(level => (
+                    <div key={level.id} className={`${cardBgClass} p-4 rounded-lg border transition-colors duration-300`}>
+                        <div className={`h-2 w-10 mb-2 rounded bg-gradient-to-r ${level.color}`}></div>
+                        <h3 className="font-bold text-lg">{level.accord}</h3>
+                        <p className={`text-xs ${subTextClass} mb-2`}>{level.year}</p>
+                        <p className={`text-sm ${descTextClass}`}>{level.description}</p>
+                    </div>
+                    ))}
+                </div>
+
+                <div className="text-center">
+                    <button 
+                    onClick={handleStart}
+                    className="bg-blue-600 hover:bg-blue-500 text-white font-bold py-4 px-12 rounded-full transition-all transform hover:scale-105 shadow-lg shadow-blue-500/30"
+                    >
+                    Iniciar Simulación
+                    </button>
+                </div>
+                </div>
+            </div>
+            );
+        }
+
+        if (gameState === 'end') {
+            const isWin = solvency > 0;
+            return (
+            <div className={`min-h-screen ${bgClass} ${textClass} flex items-center justify-center p-4 transition-colors duration-300`}>
+                <div className="absolute top-4 right-4">
+                <ThemeToggle isDarkMode={isDarkMode} toggleTheme={toggleTheme} />
+                </div>
+                <Card className="max-w-lg w-full text-center space-y-6" isDarkMode={isDarkMode}>
+                <div className="flex justify-center">
+                    {isWin ? (
+                    <CheckCircle size={80} className="text-emerald-500" />
+                    ) : (
+                    <AlertTriangle size={80} className="text-red-500" />
+                    )}
+                </div>
+                
+                <div>
+                    <h2 className="text-3xl font-bold mb-2">
+                    {isWin ? "Auditoría Aprobada" : "Banco Intervenido"}
+                    </h2>
+                    <p className={subTextClass}>
+                    {isWin 
+                        ? `Excelente gestión. Tu banco es sólido y cumple con la normativa internacional.`
+                        : `Tu índice de capital cayó por debajo del mínimo regulatorio. El regulador ha tomado control.`}
+                    </p>
+                </div>
+
+                <div className={`grid grid-cols-2 gap-4 ${isDarkMode ? 'bg-slate-900/50' : 'bg-slate-50'} p-4 rounded-lg`}>
+                    <div>
+                    <p className={`text-xs uppercase ${subTextClass}`}>Puntuación Final</p>
+                    <p className="text-2xl font-mono font-bold text-blue-500">{score}</p>
+                    </div>
+                    <div>
+                    <p className={`text-xs uppercase ${subTextClass}`}>Solvencia Final</p>
+                    <p className={`text-2xl font-mono font-bold ${isWin ? 'text-emerald-500' : 'text-red-500'}`}>
+                        {solvency}%
+                    </p>
+                    </div>
+                </div>
+                
+                {/* AI Feature: Study Plan */}
+                <div className="pt-2">
+                    {!showAiResponse ? (
+                    <button 
+                        onClick={handleGenerateStudyPlan}
+                        className="w-full bg-gradient-to-r from-purple-600 to-indigo-600 text-white py-2 px-4 rounded-lg font-bold flex items-center justify-center gap-2 hover:opacity-90 transition-opacity mb-3"
+                    >
+                        <Sparkles size={18} className="text-yellow-300" /> Generar Análisis de Desempeño (IA)
+                    </button>
+                    ) : (
+                    <div className={`text-left p-4 rounded-lg mb-3 ${isDarkMode ? 'bg-indigo-900/30 border border-indigo-700' : 'bg-indigo-50 border border-indigo-200'}`}>
+                        <h4 className="font-bold flex items-center gap-2 mb-2 text-indigo-400">
+                        <Sparkles size={16} /> Feedback del Mentor Virtual
+                        </h4>
+                        {aiLoading ? (
+                        <div className="animate-pulse flex space-x-2 items-center">
+                            <div className="h-2 w-2 bg-indigo-400 rounded-full animate-bounce"></div>
+                            <div className="h-2 w-2 bg-indigo-400 rounded-full animate-bounce delay-75"></div>
+                            <div className="h-2 w-2 bg-indigo-400 rounded-full animate-bounce delay-150"></div>
+                            <span className="text-xs text-indigo-400">Analizando desempeño...</span>
+                        </div>
+                        ) : (
+                        <div className={`text-sm leading-relaxed whitespace-pre-line ${descTextClass}`}>
+                            {aiResponse}
+                        </div>
+                        )}
+                    </div>
+                    )}
+                </div>
+
+                <button 
+                    onClick={() => setGameState('start')}
+                    className={`w-full ${isDarkMode ? 'bg-slate-700 hover:bg-slate-600 text-white' : 'bg-slate-200 hover:bg-slate-300 text-slate-800'} py-3 rounded-lg font-bold flex items-center justify-center gap-2 transition-colors`}
+                >
+                    <RefreshCcw size={18} /> Jugar de Nuevo
+                </button>
+                </Card>
+            </div>
+            );
+        }
+
+        // --- PLAYING STATE ---
+        if (shuffledChallenges.length === 0) return null;
+
+        const currentCard = shuffledChallenges[currentCardIndex];
+
+        return (
+            <div className={`min-h-screen ${bgClass} ${textClass} font-sans flex flex-col items-center p-4 md:p-8 transition-colors duration-300`}>
+            
+            {/* HUD Header */}
+            <div className={`w-full max-w-4xl flex justify-between items-center mb-8 ${isDarkMode ? 'bg-slate-800/50 border-slate-700' : 'bg-white/80 border-slate-200 shadow-sm'} backdrop-blur p-4 rounded-xl border transition-colors duration-300`}>
+                <div className="flex items-center gap-3">
+                <div className={`${isDarkMode ? 'bg-blue-600/20' : 'bg-blue-100'} p-2 rounded-lg`}>
+                    <Shield className="text-blue-500" size={24} />
+                </div>
+                <div>
+                    <h1 className="font-bold text-lg leading-none">Simulación de Riesgo</h1>
+                    <span className={`text-xs ${subTextClass}`}>Ingeniería Financiera</span>
+                </div>
+                </div>
+                
+                <div className="flex gap-4 md:gap-12 flex-1 justify-end items-center">
+                <div className="hidden md:block w-48">
+                    <ProgressBar 
+                    value={solvency} 
+                    max={100} 
+                    label="Solvencia (CAR)" 
+                    colorClass={solvency < 30 ? "bg-red-500" : solvency < 60 ? "bg-yellow-500" : "bg-emerald-500"} 
+                    isDarkMode={isDarkMode}
+                    />
+                </div>
+                <div className="text-right mr-4">
+                    <p className={`text-xs ${subTextClass} uppercase`}>Puntos</p>
+                    <p className="font-mono text-xl text-blue-500">{score}</p>
+                </div>
+                <ThemeToggle isDarkMode={isDarkMode} toggleTheme={toggleTheme} />
+                </div>
+            </div>
+
+            <div className="w-full max-w-4xl block md:hidden mb-6">
+                <ProgressBar 
+                    value={solvency} 
+                    max={100} 
+                    label="Solvencia (CAR)" 
+                    colorClass={solvency < 30 ? "bg-red-500" : solvency < 60 ? "bg-yellow-500" : "bg-emerald-500"} 
+                    isDarkMode={isDarkMode}
+                    />
+            </div>
+
+            {/* Main Game Area */}
+            <div className="w-full max-w-4xl grid grid-cols-1 md:grid-cols-12 gap-6 flex-1">
+                
+                {/* Left: The Challenge Card */}
+                <div className="md:col-span-12 lg:col-span-8 flex flex-col justify-center">
+                <div className="relative">
+                    {/* Progress Indicator */}
+                    <div className={`absolute -top-8 left-0 ${subTextClass} text-sm font-mono`}>
+                    Caso {currentCardIndex + 1} / {shuffledChallenges.length}
+                    </div>
+
+                    <Card isDarkMode={isDarkMode} className="min-h-[300px] flex flex-col items-center justify-center text-center p-8 md:p-12 relative overflow-hidden group">
+                    {/* Background decoration */}
+                    <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-blue-500 via-purple-500 to-emerald-500"></div>
+                    
+                    <div className={`mb-4 inline-flex items-center gap-2 px-3 py-1 rounded-full ${isDarkMode ? 'bg-slate-700 text-slate-300' : 'bg-slate-100 text-slate-600'} text-xs uppercase tracking-wider`}>
+                        <BookOpen size={14} /> {currentCard.category}
+                    </div>
+                    
+                    <h2 className="text-2xl md:text-3xl font-medium leading-relaxed mb-6">
+                        "{currentCard.text}"
+                    </h2>
+                    
+                    <p className={`text-sm ${subTextClass}`}>
+                        ¿A qué acuerdo de Basilea corresponde esta normativa?
+                    </p>
+                    </Card>
+                </div>
+                </div>
+
+                {/* Right/Bottom: Controls */}
+                <div className="md:col-span-12 lg:col-span-4 flex flex-col gap-3 justify-center">
+                {levels.map((level) => {
+                    const isDisabled = gameState === 'feedback';
+                    let btnClass = "transform transition-all duration-300 hover:scale-105 active:scale-95";
+                    
+                    // Logic for coloring buttons during feedback
+                    if (gameState === 'feedback') {
+                    if (level.id === feedback.correctId) {
+                        btnClass = "ring-2 ring-emerald-400 bg-emerald-500/20 scale-105";
+                    } else if (level.id === feedback.selected && !feedback.correct) {
+                        btnClass = "opacity-50 ring-2 ring-red-400 bg-red-500/20";
+                    } else {
+                        btnClass = "opacity-30 grayscale";
+                    }
+                    } else {
+                    btnClass += isDarkMode 
+                        ? " hover:shadow-lg hover:shadow-blue-900/20" 
+                        : " hover:shadow-lg hover:shadow-blue-200/50";
+                    }
+
+                    return (
+                    <button
+                        key={level.id}
+                        disabled={isDisabled}
+                        onClick={() => handleSelection(level.id)}
+                        className={`relative overflow-hidden p-4 rounded-xl border ${cardBgClass} text-left group ${btnClass}`}
+                    >
+                        <div className={`absolute top-0 left-0 w-1 h-full bg-gradient-to-b ${level.color}`}></div>
+                        <div className="ml-3">
+                        <div className="flex justify-between items-center mb-1">
+                            <span className="font-bold text-lg">{level.accord}</span>
+                            <span className={`text-xs font-mono ${isDarkMode ? 'text-slate-400 bg-slate-900' : 'text-slate-500 bg-slate-100'} px-2 py-0.5 rounded`}>{level.year}</span>
+                        </div>
+                        <p className={`text-xs ${subTextClass}`}>{level.keyFocus}</p>
+                        </div>
+                    </button>
+                    );
+                })}
+                </div>
+            </div>
+
+            {/* Feedback Overlay Modal */}
+            {gameState === 'feedback' && (
+                <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center p-4 bg-black/60 backdrop-blur-sm transition-opacity">
+                <div className={`w-full max-w-lg ${isDarkMode ? 'bg-slate-800' : 'bg-white'} border-t-4 rounded-xl shadow-2xl p-6 animate-in slide-in-from-bottom-10 fade-in ${feedback.correct ? 'border-emerald-500' : 'border-red-500'}`}>
+                    <div className="flex items-start gap-4 mb-4">
+                    <div className={`p-3 rounded-full ${feedback.correct ? 'bg-emerald-500/20 text-emerald-500' : 'bg-red-500/20 text-red-500'}`}>
+                        {feedback.correct ? <CheckCircle size={32} /> : <XCircle size={32} />}
+                    </div>
+                    <div>
+                        <h3 className={`text-xl font-bold ${feedback.correct ? 'text-emerald-500' : 'text-red-500'}`}>
+                        {feedback.correct ? "¡Correcto!" : "Incorrecto"}
+                        </h3>
+                        <p className={`${descTextClass} mt-2 leading-relaxed`}>
+                        {feedback.explanation}
+                        </p>
+                    </div>
+                    </div>
+
+                    {/* AI Integration: Explain More */}
+                    <div className="mb-4">
+                    {!showAiResponse ? (
+                        <button 
+                        onClick={() => handleConsultAI(feedback.challenge, feedback.explanation)}
+                        className={`text-sm px-3 py-2 rounded-lg flex items-center gap-2 transition-colors ${isDarkMode ? 'bg-indigo-900/50 text-indigo-300 hover:bg-indigo-900' : 'bg-indigo-50 text-indigo-600 hover:bg-indigo-100'}`}
+                        >
+                        <Sparkles size={14} /> Consultar al Experto (IA)
+                        </button>
+                    ) : (
+                        <div className={`mt-3 p-3 rounded-lg text-sm ${isDarkMode ? 'bg-indigo-900/30 text-indigo-200' : 'bg-indigo-50 text-indigo-800'}`}>
+                        <h5 className="font-bold flex items-center gap-2 mb-1 text-xs uppercase tracking-wide opacity-70">
+                            <MessageSquare size={12} /> Explicación del Experto
+                        </h5>
+                        {aiLoading ? (
+                            <span className="animate-pulse">Consultando base de conocimientos...</span>
+                        ) : (
+                            <p className="leading-relaxed">{aiResponse}</p>
+                        )}
+                        </div>
+                    )}
+                    </div>
+                    
+                    <button 
+                    onClick={handleNext}
+                    className={`w-full ${isDarkMode ? 'bg-white text-slate-900 hover:bg-slate-200' : 'bg-slate-900 text-white hover:bg-slate-800'} font-bold py-3 rounded-lg transition-colors flex justify-center items-center gap-2`}
+                    >
+                    Siguiente Caso <TrendingUp size={18} />
+                    </button>
+                </div>
+                </div>
+            )}
+
+            </div>
+        );
+        }
+
+        const root = createRoot(document.getElementById('root'));
+        root.render(<BaselGame />);
+    </script>
+</body>
+</html>

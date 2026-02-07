@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Laboratorio de Transformaciones</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Fuente Google Fonts (Outfit y Mono) -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;700;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Outfit', sans-serif;
+        }
+        .font-mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* Animaciones personalizadas si no están en Tailwind por defecto */
+        @keyframes dash {
+            to { stroke-dashoffset: -20; }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // --- Utilidad para Iconos Lucide en entorno CDN ---
+        // CORRECCIÓN: Adaptado para usar lucide.createElement en versiones recientes (v0.263+)
+        const IconWrapper = ({ name, size = 24, className, ...props }) => {
+            const [svgHtml, setSvgHtml] = useState('');
+
+            useEffect(() => {
+                // Verificar que lucide y el icono existan
+                if (window.lucide && window.lucide.icons && window.lucide.icons[name]) {
+                    try {
+                        // En versiones nuevas, lucide.icons[name] es solo la definición.
+                        // Usamos lucide.createElement para generar el nodo DOM SVG.
+                        const iconNode = window.lucide.icons[name];
+                        const svgElement = window.lucide.createElement(iconNode, {
+                            width: size,
+                            height: size,
+                            class: className,
+                            ...props
+                        });
+                        
+                        // Convertimos el elemento DOM a string HTML
+                        setSvgHtml(svgElement.outerHTML);
+                    } catch (e) {
+                        console.error(`Error rendering icon ${name}:`, e);
+                    }
+                }
+            }, [name, size, className, props]);
+
+            return <span dangerouslySetInnerHTML={{ __html: svgHtml }} className={`inline-flex items-center justify-center ${className || ''}`} />;
+        };
+
+        // Definimos los componentes de iconos para mantener la sintaxis del código original
+        const Activity = (p) => <IconWrapper name="Activity" {...p} />;
+        const ArrowRight = (p) => <IconWrapper name="ArrowRight" {...p} />;
+        const RotateCcw = (p) => <IconWrapper name="RotateCcw" {...p} />;
+        const CheckCircle = (p) => <IconWrapper name="CheckCircle" {...p} />;
+        const Info = (p) => <IconWrapper name="Info" {...p} />;
+        const Zap = (p) => <IconWrapper name="Zap" {...p} />;
+        const Anchor = (p) => <IconWrapper name="Anchor" {...p} />;
+        const Crosshair = (p) => <IconWrapper name="Crosshair" {...p} />;
+        const Lightbulb = (p) => <IconWrapper name="Lightbulb" {...p} />;
+        const Music = (p) => <IconWrapper name="Music" {...p} />;
+        const Menu = (p) => <IconWrapper name="Menu" {...p} />;
+        const Settings = (p) => <IconWrapper name="Settings" {...p} />;
+
+        // --- Componente: Visualización de Ecuación Matemática ---
+        const MathEquation = ({ type, a, h, k, colorA = "text-purple-600", colorH = "text-emerald-600", colorK = "text-amber-600" }) => {
+            return (
+                <div className="bg-white/90 backdrop-blur-md px-6 py-4 rounded-2xl shadow-lg border border-white/50 text-center transform transition-all hover:scale-105 pointer-events-auto">
+                    <div className="text-xs text-slate-400 font-bold mb-2 tracking-widest uppercase font-sans">Modelo Matemático</div>
+                    <div className="text-xl md:text-2xl font-mono font-medium tracking-tight text-slate-700">
+                        {type === 'quadratic' && (
+                            <React.Fragment>
+                                y = <span className={`${colorA} font-bold`}>{a.toFixed(2)}</span>
+                                (x - <span className={`${colorH} font-bold`}>{h.toFixed(1)}</span>)² 
+                                + <span className={`${colorK} font-bold`}>{k.toFixed(1)}</span>
+                            </React.Fragment>
+                        )}
+                        {type === 'quadratic-neg' && (
+                            <React.Fragment>
+                                y = -<span className={`${colorA} font-bold`}>{Math.abs(a).toFixed(2)}</span>
+                                (x - <span className={`${colorH} font-bold`}>{h.toFixed(1)}</span>)² 
+                                + <span className={`${colorK} font-bold`}>{k.toFixed(1)}</span>
+                            </React.Fragment>
+                        )}
+                        {type === 'abs' && (
+                            <React.Fragment>
+                                y = <span className={`${colorA} font-bold`}>{a.toFixed(1)}</span>
+                                |x - <span className={`${colorH} font-bold`}>{h.toFixed(1)}</span>| 
+                                + <span className={`${colorK} font-bold`}>{k.toFixed(1)}</span>
+                            </React.Fragment>
+                        )}
+                        {type === 'sin' && (
+                            <React.Fragment>
+                                y = <span className={`${colorA} font-bold`}>{a.toFixed(1)}</span>
+                                sin(x - <span className={`${colorH} font-bold`}>{h.toFixed(1)}</span>) 
+                                + <span className={`${colorK} font-bold`}>{k.toFixed(1)}</span>
+                            </React.Fragment>
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        // --- Componentes UI Reutilizables ---
+        const Card = ({ title, icon: Icon, description, onClick, colorClass, badge }) => (
+            <button 
+                onClick={onClick}
+                className={`relative group overflow-hidden p-6 rounded-3xl border transition-all duration-300 hover:shadow-2xl hover:-translate-y-1 text-left w-full h-full flex flex-col justify-between ${colorClass}`}
+            >
+                <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity transform group-hover:scale-110 duration-500 rotate-12">
+                    <Icon size={140} />
+                </div>
+                
+                <div className="relative z-10">
+                    <div className="flex justify-between items-start mb-6">
+                        <div className="p-3 rounded-2xl bg-white/20 w-fit backdrop-blur-md shadow-inner">
+                            <Icon size={32} className="text-white" />
+                        </div>
+                        {badge && <span className="bg-black/20 backdrop-blur-sm text-white text-xs px-3 py-1 rounded-full font-bold tracking-wider uppercase border border-white/10">{badge}</span>}
+                    </div>
+                    <h3 className="text-2xl md:text-3xl font-black text-white mb-3 tracking-tight">{title}</h3>
+                    <p className="text-white/90 text-sm md:text-base font-medium leading-relaxed font-sans">{description}</p>
+                </div>
+
+                <div className="mt-8 flex items-center text-white font-bold tracking-wide group-hover:translate-x-2 transition-transform">
+                    INICIAR SIMULACIÓN <ArrowRight className="ml-2" size={20} />
+                </div>
+            </button>
+        );
+
+        const SliderControl = ({ label, symbol, value, min, max, step, onChange, description, color, dark = false }) => (
+            <div className={`mb-4 p-4 rounded-xl border transition-all ${dark ? 'bg-slate-800/80 border-slate-700 hover:bg-slate-800' : 'bg-white/80 border-slate-200 hover:bg-white'} backdrop-blur-sm shadow-sm`}>
+                <div className="flex justify-between items-center mb-3">
+                    <div className="flex items-center gap-3">
+                        <span className={`flex items-center justify-center w-8 h-8 rounded-lg ${color} text-white font-bold font-mono shadow-md`}>
+                            {symbol}
+                        </span>
+                        <span className={`font-bold ${dark ? 'text-slate-200' : 'text-slate-700'}`}>{label}</span>
+                    </div>
+                    <span className={`font-mono text-sm px-2 py-1 rounded ${dark ? 'bg-slate-900 text-slate-300' : 'bg-slate-100 text-slate-600'}`}>
+                        {value.toFixed(2)}
+                    </span>
+                </div>
+                <input
+                    type="range"
+                    min={min}
+                    max={max}
+                    step={step}
+                    value={value}
+                    onChange={(e) => onChange(parseFloat(e.target.value))}
+                    className={`w-full h-2 rounded-lg appearance-none cursor-pointer transition-all ${dark ? 'bg-slate-700' : 'bg-slate-200'} accent-current text-blue-600`}
+                />
+                <p className={`text-xs mt-2 flex items-center gap-1.5 ${dark ? 'text-slate-400' : 'text-slate-500'} font-sans`}>
+                    <Info size={12} /> {description}
+                </p>
+            </div>
+        );
+
+        const LabOverlayUI = ({ title, onBack, onReset, children, controls }) => (
+            <div className="flex flex-col h-screen w-full relative overflow-hidden bg-slate-100 font-sans">
+                {/* Background Area (The Experiment) - Capa base */}
+                <div className="absolute inset-0 z-0">
+                    {children}
+                </div>
+
+                {/* Top Navigation Bar (Floating) - Capa superior */}
+                <div className="absolute top-0 left-0 right-0 z-20 p-4 flex justify-between items-start pointer-events-none">
+                    <button onClick={onBack} className="pointer-events-auto bg-white/90 backdrop-blur shadow-lg border border-slate-200 text-slate-700 hover:text-blue-600 px-4 py-2 rounded-full font-bold flex items-center gap-2 transition-transform hover:scale-105">
+                        <Menu size={18} /> <span className="hidden md:inline">Menú</span>
+                    </button>
+
+                    <div className="pointer-events-auto bg-white/90 backdrop-blur shadow-lg border border-slate-200 px-6 py-2 rounded-full flex flex-col items-center">
+                        <h2 className="font-black text-slate-800 uppercase tracking-wider text-sm md:text-base">{title}</h2>
+                    </div>
+
+                    <button onClick={onReset} className="pointer-events-auto bg-indigo-600 text-white shadow-lg shadow-indigo-500/30 px-4 py-2 rounded-full font-bold hover:bg-indigo-700 transition-transform hover:scale-105 flex items-center gap-2">
+                        <RotateCcw size={18} /> <span className="hidden md:inline">Nuevo Reto</span>
+                    </button>
+                </div>
+
+                {/* Controls Panel (Floating Sidebar) - Capa superior interactiva */}
+                <div className="absolute bottom-0 md:top-20 md:bottom-auto md:right-6 md:w-80 z-20 max-h-[40vh] md:max-h-[85vh] w-full overflow-y-auto pointer-events-none">
+                    <div className="bg-white/90 md:bg-white/80 backdrop-blur-xl border-t md:border border-slate-200/50 shadow-2xl p-4 md:rounded-3xl pointer-events-auto h-full">
+                        <div className="flex items-center gap-2 mb-4 text-slate-400 uppercase text-xs font-bold tracking-widest">
+                            <Settings size={14} /> Panel de Control
+                        </div>
+                        {controls}
+                    </div>
+                </div>
+            </div>
+        );
+
+        // ==========================================
+        // 1. MÓDULO BALÍSTICA (Parábola Invertida)
+        // ==========================================
+
+        const BallisticsLab = ({ onBack }) => {
+            const [a, setA] = useState(0.1);
+            const [h, setH] = useState(0);
+            const [k, setK] = useState(5);
+            const [target, setTarget] = useState({ x: 12, y: 4 });
+            const [success, setSuccess] = useState(false);
+
+            const generateLevel = () => {
+                setTarget({
+                    x: Math.floor(Math.random() * (14 - 8) + 8),
+                    y: Math.floor(Math.random() * (8 - 3) + 3),
+                });
+                setSuccess(false);
+            };
+
+            const scale = 25;
+            const originX = 50; 
+            const originY = 500; 
+
+            const mapX = (x) => originX + x * scale;
+            const mapY = (y) => originY - y * scale;
+            const getY = (x) => -Math.abs(a) * Math.pow(x - h, 2) + k;
+
+            useEffect(() => {
+                const yAtTarget = getY(target.x);
+                if (Math.abs(yAtTarget - target.y) < 0.5 && Math.abs(a) > 0.01) setSuccess(true);
+                else setSuccess(false);
+            }, [a, h, k, target]);
+
+            let path = `M ${mapX(0)} ${mapY(getY(0))}`;
+            for (let x = 0; x <= 18; x += 0.2) path += ` L ${mapX(x)} ${mapY(getY(x))}`;
+
+            return (
+                <LabOverlayUI 
+                    title="Balística Deportiva" 
+                    onBack={onBack} 
+                    onReset={generateLevel}
+                    controls={
+                        <React.Fragment>
+                            <div className="mb-6 p-4 bg-orange-50/80 rounded-xl border border-orange-200/50">
+                                <h4 className="font-bold text-orange-800 text-xs uppercase mb-1">Misión</h4>
+                                <p className="text-sm text-orange-700 leading-snug font-sans">
+                                    Modifica la trayectoria para encestar. Ajusta la altura máxima (k) y la distancia (h).
+                                </p>
+                            </div>
+                            <SliderControl 
+                                label="Gravedad (a)" symbol="a" value={a} min={0.05} max={0.3} step={0.01} onChange={setA}
+                                description="Controla la curvatura de caída." color="bg-purple-500" 
+                            />
+                            <SliderControl 
+                                label="Distancia Vértice (h)" symbol="h" value={h} min={0} max={15} step={0.5} onChange={setH}
+                                description="Punto más alto horizontal." color="bg-emerald-500" 
+                            />
+                            <SliderControl 
+                                label="Altura Máxima (k)" symbol="k" value={k} min={2} max={14} step={0.5} onChange={setK}
+                                description="Punto más alto vertical." color="bg-amber-500" 
+                            />
+                            {success && (
+                                <div className="mt-4 p-4 bg-green-100 border border-green-300 rounded-xl flex flex-col items-center animate-bounce">
+                                    <CheckCircle className="text-green-600 mb-2" size={32} />
+                                    <p className="font-bold text-green-800 text-center">¡CANASTA PERFECTA!</p>
+                                </div>
+                            )}
+                        </React.Fragment>
+                    }
+                >
+                    <div className="w-full h-full bg-gradient-to-b from-sky-400 via-sky-200 to-sky-50 relative overflow-hidden flex flex-col">
+                        {/* Nubes decorativas */}
+                        <div className="absolute top-20 left-20 w-32 h-12 bg-white/40 rounded-full blur-xl"></div>
+                        <div className="absolute top-40 right-40 w-48 h-16 bg-white/30 rounded-full blur-xl"></div>
+                        
+                        {/* Math Display Flotante */}
+                        <div className="absolute top-24 left-1/2 -translate-x-1/2 z-10 w-full max-w-md px-4">
+                            <MathEquation type="quadratic-neg" a={a} h={h} k={k} />
+                        </div>
+
+                        <svg viewBox="0 0 800 600" className="w-full h-full">
+                            {/* --- PLANO CARTESIANO AGREGADO --- */}
+                            <g className="pointer-events-none opacity-60">
+                                {/* Eje Y (x=0) */}
+                                <line x1={mapX(0)} y1="0" x2={mapX(0)} y2="600" stroke="#475569" strokeWidth="2" strokeDasharray="6 6" />
+                                <text x={mapX(0) + 8} y="20" className="text-sm font-bold fill-slate-600 font-mono">Eje Y</text>
+                                
+                                {/* Eje X (y=0, Nivel del suelo matemático) */}
+                                <line x1="0" y1={mapY(0)} x2="800" y2={mapY(0)} stroke="#475569" strokeWidth="2" strokeDasharray="6 6" />
+                                <text x="740" y={mapY(0) - 8} className="text-sm font-bold fill-slate-600 font-mono">Eje X</text>
+                                
+                                {/* Origen */}
+                                <circle cx={mapX(0)} cy={mapY(0)} r="4" fill="#475569" />
+                            </g>
+
+                            {/* Suelo Visual */}
+                            <rect x="0" y={originY} width="800" height="200" fill="#65a30d" opacity="0.8" />
+                            <line x1="0" y1={originY} x2="800" y2={originY} stroke="#3f6212" strokeWidth="4" />
+                            
+                            {/* Marcas de distancia */}
+                            {[2, 4, 6, 8, 10, 12, 14, 16].map(m => (
+                                <g key={m}>
+                                    <line x1={mapX(m)} y1={originY} x2={mapX(m)} y2={originY+10} stroke="white" strokeWidth="2" opacity="0.5"/>
+                                    <text x={mapX(m)} y={originY+25} fill="white" textAnchor="middle" fontSize="12" opacity="0.8">{m}m</text>
+                                </g>
+                            ))}
+
+                            {/* Jugador */}
+                            <g transform={`translate(${mapX(0)}, ${mapY(1.8)})`}>
+                                <circle cx="0" cy="-20" r="15" fill="#fca5a5" /> {/* Cabeza */}
+                                <rect x="-10" y="0" width="20" height="40" fill="#ef4444" rx="5" /> {/* Cuerpo */}
+                                <path d="M -10 10 L -25 30" stroke="#fca5a5" strokeWidth="6" strokeLinecap="round"/> {/* Brazo Izq */}
+                                <path d="M 10 10 L 25 -15" stroke="#fca5a5" strokeWidth="6" strokeLinecap="round"/> {/* Brazo Der (Lanzando) */}
+                                <line x1="-5" y1="40" x2="-5" y2="70" stroke="#1e293b" strokeWidth="6" /> {/* Pierna */}
+                                <line x1="5" y1="40" x2="5" y2="70" stroke="#1e293b" strokeWidth="6" /> {/* Pierna */}
+                            </g>
+
+                            {/* Aro / Canasta */}
+                            <g transform={`translate(${mapX(target.x)}, ${mapY(target.y)})`}>
+                                <rect x="15" y="-50" width="10" height="500" fill="#475569" /> {/* Poste */}
+                                <rect x="15" y="-50" width="40" height="4" fill="#ef4444" /> {/* Soporte Tablero */}
+                                <rect x="20" y="-80" width="5" height="60" fill="white" stroke="#ef4444" strokeWidth="2" /> {/* Tablero Lateral */}
+                                <line x1="0" y1="0" x2="20" y2="0" stroke="#ef4444" strokeWidth="4" /> {/* Aro */}
+                                {/* Red */}
+                                <path d="M 0 0 L 5 20 L 15 20 L 20 0" fill="none" stroke="white" strokeWidth="2" strokeDasharray="2 2" />
+                                <path d="M 5 0 L 10 20 M 15 0 L 10 20" fill="none" stroke="white" strokeWidth="1" />
+                            </g>
+
+                            {/* Marcador de Altura de Canasta (Actualizado a color oscuro) */}
+                            <g>
+                                <line x1={mapX(target.x) + 30} y1={originY} x2={mapX(target.x) + 30} y2={mapY(target.y)} stroke="#334155" strokeDasharray="4 4" strokeWidth="2" opacity="0.8"/>
+                                <line x1={mapX(target.x) + 25} y1={originY} x2={mapX(target.x) + 35} y2={originY} stroke="#334155" strokeWidth="2" opacity="0.8"/>
+                                <line x1={mapX(target.x) + 25} y1={mapY(target.y)} x2={mapX(target.x) + 35} y2={mapY(target.y)} stroke="#334155" strokeWidth="2" opacity="0.8"/>
+                                <text x={mapX(target.x) + 38} y={(originY + mapY(target.y)) / 2} fill="#1e293b" fontSize="12" fontWeight="bold" className="font-mono">{target.y}m</text>
+                            </g>
+
+                            {/* Marcador Distancia Poste (Eje X) - NUEVO */}
+                            <g>
+                                <line x1={mapX(target.x)} y1={originY} x2={mapX(target.x)} y2={originY + 15} stroke="#334155" strokeWidth="3" />
+                                <text x={mapX(target.x)} y={originY + 30} fill="#1e293b" textAnchor="middle" fontWeight="bold" fontSize="14" className="font-mono">{target.x}m</text>
+                            </g>
+
+                            {/* Trayectoria Real */}
+                            <path d={path} fill="none" stroke="white" strokeWidth="6" strokeLinecap="round" className="opacity-40" />
+                            <path d={path} fill="none" stroke="#ea580c" strokeWidth="4" strokeDasharray="10 10" className="animate-[dash_1s_linear_infinite]" />
+
+                            {/* Pelota en Vértice (Visualizador del control) */}
+                            <g transform={`translate(${mapX(h)}, ${mapY(k)})`}>
+                                <circle r="12" fill="#d97706" stroke="white" strokeWidth="2" className="drop-shadow-lg" />
+                                <line x1="-12" y1="0" x2="12" y2="0" stroke="#92400e" strokeWidth="1" />
+                                <path d="M -8 -8 Q 0 0 8 8" stroke="#92400e" strokeWidth="1" fill="none" />
+                                <text y="-20" textAnchor="middle" fill="#7c2d12" fontWeight="bold" fontSize="14">V</text>
+                            </g>
+                        </svg>
+                    </div>
+                </LabOverlayUI>
+            );
+        };
+
+        // ==========================================
+        // 2. MÓDULO ÓPTICA (Valor Absoluto)
+        // ==========================================
+
+        const OpticsLab = ({ onBack }) => {
+            const [a, setA] = useState(1);
+            const [h, setH] = useState(0);
+            const [k, setK] = useState(0);
+            const [target, setTarget] = useState({ h: 2, width: 3 }); 
+            const [success, setSuccess] = useState(false);
+
+            const generateLevel = () => {
+                setTarget({
+                    h: Math.floor(Math.random() * 6) - 3,
+                    width: Math.random() * (2 - 0.5) + 0.5,
+                });
+                setSuccess(false);
+            };
+
+            useEffect(() => {
+                const targetA = 1 / target.width; 
+                if (Math.abs(h - target.h) < 0.5 && Math.abs(a - targetA) < 0.3) setSuccess(true);
+                else setSuccess(false);
+            }, [a, h, k, target]);
+
+            const scaleX = 40;
+            const scaleY = 40;
+            const centerX = 400; // Ajustado para SVG más ancho
+            const centerY = 50;
+
+            const mapX = (x) => centerX + x * scaleX;
+            const mapY = (y) => centerY + y * scaleY;
+
+            const lightHeight = 12;
+            const leftX = h - (lightHeight / a);
+            const rightX = h + (lightHeight / a);
+            const lightPath = `M ${mapX(h)} ${mapY(k)} L ${mapX(rightX)} ${mapY(k + lightHeight)} L ${mapX(leftX)} ${mapY(k + lightHeight)} Z`;
+
+            return (
+                <LabOverlayUI 
+                    title="Laboratorio de Óptica" 
+                    onBack={onBack} 
+                    onReset={generateLevel}
+                    controls={
+                        <div className="text-slate-200">
+                            <div className="mb-6 p-4 bg-slate-800/50 rounded-xl border border-yellow-500/20">
+                                <h4 className="font-bold text-yellow-400 text-xs uppercase mb-1">Misión</h4>
+                                <p className="text-sm text-slate-300 leading-snug font-sans">
+                                    Haz coincidir la base del triángulo de luz con la barra roja ("Zona Objetivo"). Ajusta posición (h) y apertura (a).
+                                </p>
+                            </div>
+                            <SliderControl 
+                                dark label="Apertura (a)" symbol="a" value={a} min={0.2} max={3} step={0.1} onChange={setA}
+                                description="Foco del haz de luz." color="bg-purple-600" 
+                            />
+                            <SliderControl 
+                                dark label="Posición (h)" symbol="h" value={h} min={-6} max={6} step={0.2} onChange={setH}
+                                description="Movimiento lateral." color="bg-emerald-600" 
+                            />
+                            {success && (
+                                <div className="mt-4 p-4 bg-yellow-900/30 border border-yellow-500 rounded-xl flex items-center gap-3">
+                                    <Lightbulb className="text-yellow-400 fill-yellow-400 animate-pulse" size={32} />
+                                    <p className="font-bold text-yellow-200">¡OBJETIVO ILUMINADO!</p>
+                                </div>
+                            )}
+                        </div>
+                    }
+                >
+                    <div className="w-full h-full bg-slate-900 relative flex flex-col items-center">
+                        {/* Fondo Grid Técnico */}
+                        <div className="absolute inset-0 opacity-10" 
+                            style={{backgroundImage: 'linear-gradient(#fff 1px, transparent 1px), linear-gradient(90deg, #fff 1px, transparent 1px)', backgroundSize: '40px 40px'}}></div>
+                        
+                        {/* Math Display Flotante Oscuro */}
+                        <div className="absolute top-24 z-10 w-full max-w-md px-4">
+                            <div className="bg-slate-800/90 backdrop-blur-md px-6 py-4 rounded-2xl shadow-2xl border border-slate-700 text-center">
+                                <div className="text-sm text-slate-400 font-bold mb-1 tracking-widest uppercase">Función Valor Absoluto</div>
+                                <div className="text-2xl md:text-3xl font-mono text-slate-100">
+                                    y = <span className="text-purple-400">{a.toFixed(1)}</span>
+                                    |x - <span className="text-emerald-400">{h.toFixed(1)}</span>|
+                                </div>
+                            </div>
+                        </div>
+
+                        <svg viewBox="0 0 800 600" className="w-full h-full max-w-5xl z-0">
+                            <defs>
+                                <linearGradient id="beamGradient" x1="0" y1="0" x2="0" y2="1">
+                                    <stop offset="0%" stopColor="#fef08a" stopOpacity="0.9"/>
+                                    <stop offset="70%" stopColor="#fef08a" stopOpacity="0.2"/>
+                                    <stop offset="100%" stopColor="#fef08a" stopOpacity="0"/>
+                                </linearGradient>
+                                <filter id="glow">
+                                    <feGaussianBlur stdDeviation="4" result="coloredBlur"/>
+                                    <feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge>
+                                </filter>
+                            </defs>
+
+                            {/* --- PLANO CARTESIANO AGREGADO --- */}
+                            <g className="pointer-events-none opacity-40">
+                                {/* Eje Y Central */}
+                                <line x1={mapX(0)} y1="0" x2={mapX(0)} y2="600" stroke="#94a3b8" strokeWidth="2" strokeDasharray="6 6" />
+                                <text x={mapX(0) + 10} y="580" className="text-xs font-mono fill-slate-500">x=0</text>
+                                
+                                {/* Eje X Superior (y=0) */}
+                                <line x1="0" y1={mapY(0)} x2="800" y2={mapY(0)} stroke="#94a3b8" strokeWidth="2" strokeDasharray="6 6" />
+                                <text x="10" y={mapY(0) + 15} className="text-xs font-mono fill-slate-500">y=0</text>
+                            </g>
+
+                            {/* Suelo */}
+                            <rect x="0" y={mapY(lightHeight)-5} width="800" height="20" fill="#1e293b" />
+                            <line x1="0" y1={mapY(lightHeight)} x2="800" y2={mapY(lightHeight)} stroke="#475569" strokeWidth="2" />
+
+                            {/* Objetivo */}
+                            <g opacity={success ? 1 : 0.6}>
+                                <rect 
+                                    x={mapX(target.h - target.width)} 
+                                    y={mapY(lightHeight) - 2} 
+                                    width={mapX(target.h + target.width) - mapX(target.h - target.width)} 
+                                    height="4" 
+                                    fill="#ef4444" 
+                                    filter="url(#glow)"
+                                />
+                                <text x={mapX(target.h)} y={mapY(lightHeight)+30} fill="#ef4444" textAnchor="middle" fontSize="12" fontWeight="bold" opacity="0.8" className="tracking-widest uppercase">Zona Objetivo</text>
+                                {/* Líneas guía para zona objetivo */}
+                                <line x1={mapX(target.h - target.width)} y1={mapY(lightHeight)+5} x2={mapX(target.h - target.width)} y2={mapY(lightHeight)+15} stroke="#ef4444" opacity="0.5" />
+                                <line x1={mapX(target.h + target.width)} y1={mapY(lightHeight)+5} x2={mapX(target.h + target.width)} y2={mapY(lightHeight)+15} stroke="#ef4444" opacity="0.5" />
+                            </g>
+
+                            {/* Haz de Luz */}
+                            <path d={lightPath} fill="url(#beamGradient)" style={{mixBlendMode: 'screen'}} />
+                            <text x={mapX(h)} y={mapY(k + lightHeight / 2)} fill="#fef08a" textAnchor="middle" fontSize="12" opacity="0.5" style={{mixBlendMode: 'screen'}}>Haz de Luz</text>
+                            
+                            {/* Lámpara */}
+                            <g transform={`translate(${mapX(h)}, ${mapY(k)})`}>
+                                <line x1="0" y1="-100" x2="0" y2="0" stroke="#64748b" strokeWidth="2" /> {/* Cable */}
+                                <path d="M -15 -20 L 15 -20 L 25 10 L -25 10 Z" fill="#334155" stroke="#94a3b8" strokeWidth="2" /> {/* Carcasa */}
+                                <ellipse cx="0" cy="10" rx="25" ry="5" fill="#fef08a" opacity="0.8" /> {/* Bombilla */}
+                            </g>
+                        </svg>
+                    </div>
+                </LabOverlayUI>
+            );
+        };
+
+        // ==========================================
+        // 3. MÓDULO SONIDO (Onda Senoidal)
+        // ==========================================
+
+        const SoundLab = ({ onBack }) => {
+            const [amp, setAmp] = useState(1);
+            const [phase, setPhase] = useState(0);
+            const [offset, setOffset] = useState(0);
+            const [target, setTarget] = useState({ amp: 1.5, phase: 2, offset: 0 });
+            const [success, setSuccess] = useState(false);
+
+            const generateLevel = () => {
+                setTarget({
+                    amp: parseFloat((Math.random() * (2 - 0.5) + 0.5).toFixed(1)),
+                    phase: parseFloat((Math.random() * 4 - 2).toFixed(1)),
+                    offset: parseFloat((Math.random() * 2 - 1).toFixed(1)),
+                });
+                setSuccess(false);
+            };
+
+            useEffect(() => {
+                if (Math.abs(amp - target.amp) < 0.2 && Math.abs(phase - target.phase) < 0.4 && Math.abs(offset - target.offset) < 0.2) setSuccess(true);
+                else setSuccess(false);
+            }, [amp, phase, offset, target]);
+
+            const width = 800;
+            const height = 400;
+            const scaleX = 50; 
+            const scaleY = 40;
+            const centerY = height / 2;
+
+            const generateWave = (a, h, k) => {
+                let path = `M 0 ${centerY - (a * Math.sin(0 - h) + k) * scaleY}`;
+                for (let i = 0; i <= width; i += 5) {
+                    const xMath = i / scaleX;
+                    const yMath = a * Math.sin(xMath - h) + k;
+                    path += ` L ${i} ${centerY - yMath * scaleY}`;
+                }
+                return path;
+            };
+
+            return (
+                <LabOverlayUI 
+                    title="Estudio de Grabación" 
+                    onBack={onBack} 
+                    onReset={generateLevel}
+                    controls={
+                        <div className="text-slate-200">
+                            <div className="mb-6 p-4 bg-pink-900/20 rounded-xl border border-pink-500/20">
+                                <h4 className="font-bold text-pink-400 text-xs uppercase mb-1">Mezcladora</h4>
+                                <p className="text-sm text-slate-300 leading-snug font-sans">
+                                    Sincroniza la señal (onda rosa brillante) con la pista de referencia (línea punteada).
+                                </p>
+                            </div>
+                            <SliderControl 
+                                dark label="Volumen (a)" symbol="a" value={amp} min={0.1} max={3} step={0.1} onChange={setAmp}
+                                description="Amplitud de onda." color="bg-purple-600"
+                            />
+                            <SliderControl 
+                                dark label="Fase/Retraso (h)" symbol="h" value={phase} min={-5} max={5} step={0.1} onChange={setPhase}
+                                description="Desplazamiento temporal." color="bg-emerald-600"
+                            />
+                            <SliderControl 
+                                dark label="Offset DC (k)" symbol="k" value={offset} min={-2} max={2} step={0.1} onChange={setOffset}
+                                description="Desplazamiento vertical." color="bg-amber-600"
+                            />
+                            {success && (
+                                <div className="mt-4 p-4 bg-green-900/30 border border-green-500 rounded-xl flex items-center gap-3">
+                                    <Zap className="text-green-400 fill-green-400 animate-pulse" size={32} />
+                                    <p className="font-bold text-green-200">¡SEÑAL SINCRONIZADA!</p>
+                                </div>
+                            )}
+                        </div>
+                    }
+                >
+                    <div className="w-full h-full bg-zinc-900 flex flex-col items-center justify-center relative p-8">
+                        {/* Math Display Flotante Oscuro */}
+                        <div className="absolute top-24 z-10 w-full max-w-md px-4">
+                            <div className="bg-black/80 backdrop-blur-md px-6 py-4 rounded-xl shadow-[0_0_15px_rgba(236,72,153,0.3)] border border-pink-500/30 text-center">
+                                <div className="text-sm text-pink-400/80 font-bold mb-1 tracking-widest uppercase font-mono">Osciloscopio Digital</div>
+                                <div className="text-2xl md:text-3xl font-mono text-pink-100">
+                                    y = <span className="text-purple-400">{amp.toFixed(1)}</span>
+                                    sin(x - <span className="text-emerald-400">{phase.toFixed(1)}</span>)
+                                    + <span className="text-amber-400">{offset.toFixed(1)}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Marco del Osciloscopio */}
+                        <div className="w-full max-w-4xl h-[500px] bg-black rounded-3xl border-8 border-zinc-800 shadow-2xl relative overflow-hidden">
+                            {/* Pantalla */}
+                            <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_#1f1f2e_0%,_#000_100%)]"></div>
+                            
+                            {/* Grid Retro */}
+                            <div className="absolute inset-0 opacity-20" 
+                                style={{backgroundImage: 'linear-gradient(#4ade80 1px, transparent 1px), linear-gradient(90deg, #4ade80 1px, transparent 1px)', backgroundSize: '40px 40px'}}>
+                            </div>
+                            
+                            {/* Líneas de guía reemplazadas con DIVS */}
+                            <div className="absolute top-1/2 left-0 w-full border-t border-green-500/50" />
+                            <div className="absolute top-0 left-1/2 h-full border-l border-green-500/50" />
+
+                            <svg width="100%" height="100%" viewBox={`0 0 ${width} ${height}`} className="relative z-10">
+                                <defs>
+                                    <filter id="neonGlow">
+                                        <feGaussianBlur stdDeviation="2.5" result="coloredBlur"/>
+                                        <feMerge>
+                                            <feMergeNode in="coloredBlur"/>
+                                            <feMergeNode in="SourceGraphic"/>
+                                        </feMerge>
+                                    </filter>
+                                </defs>
+
+                                {/* --- PLANO CARTESIANO AGREGADO (Osciloscopio) --- */}
+                                <g className="pointer-events-none opacity-50">
+                                    {/* Eje Central Horizontal (Offset 0) */}
+                                    <line x1="0" y1={centerY} x2={width} y2={centerY} stroke="#f472b6" strokeWidth="2" strokeDasharray="8 8" />
+                                    <text x="10" y={centerY - 10} className="text-xs font-mono fill-pink-300">Nivel 0V</text>
+                                </g>
+
+                                {/* Target Wave */}
+                                <path 
+                                    d={generateWave(target.amp, target.phase, target.offset)} 
+                                    fill="none" 
+                                    stroke="#ef4444" 
+                                    strokeWidth="3" 
+                                    strokeDasharray="8 8" 
+                                    opacity="0.4"
+                                />
+
+                                {/* User Wave */}
+                                <path 
+                                    d={generateWave(amp, phase, offset)} 
+                                    fill="none" 
+                                    stroke="#f472b6" 
+                                    strokeWidth="4" 
+                                    filter="url(#neonGlow)"
+                                />
+                            </svg>
+                        </div>
+                    </div>
+                </LabOverlayUI>
+            );
+        };
+
+        // ==========================================
+        // 4. MÓDULO PUENTE (Civil)
+        // ==========================================
+
+        const BridgeLab = ({ onBack }) => {
+            const [a, setA] = useState(0.05);
+            const [h, setH] = useState(0);
+            const [k, setK] = useState(0);
+            const [target, setTarget] = useState({ a: 0.08, h: 4, k: -2 });
+            const [success, setSuccess] = useState(false);
+
+            const generateLevel = () => {
+                setTarget({
+                    a: parseFloat((Math.random() * (0.12 - 0.03) + 0.03).toFixed(3)),
+                    h: Math.floor(Math.random() * 10) - 5,
+                    k: Math.floor(Math.random() * 6) - 3,
+                });
+                setSuccess(false);
+            };
+
+            useEffect(() => {
+                if (Math.abs(a - target.a) < 0.005 && Math.abs(h - target.h) < 0.5 && Math.abs(k - target.k) < 0.5) setSuccess(true);
+                else setSuccess(false);
+            }, [a, h, k, target]);
+
+            const mapX = (x) => 400 + x * 20;
+            const mapY = (y) => 300 - y * 20;
+            const generatePath = (paramA, paramH, paramK) => {
+                let path = `M ${mapX(-18)} ${mapY(paramA * Math.pow(-18 - paramH, 2) + paramK)}`;
+                for (let x = -18; x <= 18; x += 0.5) {
+                    path += ` L ${mapX(x)} ${mapY(paramA * Math.pow(x - paramH, 2) + paramK)}`;
+                }
+                return path;
+            };
+
+            // Cálculo para punto adicional P sobre el TARGET (Parábola a modelar)
+            // Se calcula un punto P en x = h + 6 para asegurar que está en la curva
+            const pX = target.h + 6;
+            const pY = target.a * Math.pow(pX - target.h, 2) + target.k;
+
+            return (
+                <LabOverlayUI 
+                    title="Ingeniería Civil: Puentes" 
+                    onBack={onBack} 
+                    onReset={generateLevel}
+                    controls={
+                        <React.Fragment>
+                            <div className="mb-6 p-4 bg-blue-50/80 rounded-xl border border-blue-200/50">
+                                <h4 className="font-bold text-blue-800 text-xs uppercase mb-1">Proyecto</h4>
+                                <p className="text-sm text-blue-700 leading-snug font-sans">
+                                    Diseña el cable de suspensión principal para que coincida con los anclajes de las torres (rojo punteado).
+                                </p>
+                            </div>
+                            <SliderControl label="Curvatura (a)" symbol="a" value={a} min={0.01} max={0.2} step={0.005} onChange={setA} description="Tensión del cable." color="bg-purple-500" />
+                            <SliderControl label="Centro (h)" symbol="h" value={h} min={-8} max={8} step={0.1} onChange={setH} description="Desplazamiento lateral." color="bg-emerald-500" />
+                            <SliderControl label="Nivel (k)" symbol="k" value={k} min={-5} max={8} step={0.1} onChange={setK} description="Altura sobre calzada." color="bg-amber-500" />
+                            {success && (
+                                <div className="mt-4 p-4 bg-green-100 border border-green-300 rounded-xl flex items-center gap-3">
+                                    <Anchor className="text-green-600" size={32} />
+                                    <p className="font-bold text-green-800">¡DISEÑO APROBADO!</p>
+                                </div>
+                            )}
+                        </React.Fragment>
+                    }
+                >
+                    <div className="w-full h-full bg-sky-50 relative flex flex-col items-center">
+                        {/* Math Display */}
+                        <div className="absolute top-24 z-10 w-full max-w-md px-4">
+                            <MathEquation type="quadratic" a={a} h={h} k={k} />
+                        </div>
+
+                        {/* Fondo: Agua y Ciudad Lejana */}
+                        <div className="absolute bottom-0 w-full h-1/3 bg-gradient-to-t from-blue-200 to-sky-100"></div>
+                        <div className="absolute bottom-1/3 w-full h-12 bg-slate-300 opacity-50" style={{clipPath: 'polygon(0 100%, 20% 40%, 40% 100%, 60% 60%, 80% 100%, 100% 30%, 100% 100%)'}}></div>
+
+                        <svg viewBox="0 0 800 600" className="w-full h-full relative z-0">
+                            {/* --- PLANO CARTESIANO AGREGADO --- */}
+                            <g className="pointer-events-none opacity-60">
+                                {/* Eje Y Central */}
+                                <line x1={mapX(0)} y1="0" x2={mapX(0)} y2="600" stroke="#475569" strokeWidth="2" strokeDasharray="8 8" />
+                                <text x={mapX(0) + 10} y="580" className="text-sm font-bold fill-slate-700 font-mono">Eje Central (x=0)</text>
+
+                                {/* Eje X (y=0) */}
+                                <line x1="0" y1={mapY(0)} x2="800" y2={mapY(0)} stroke="#475569" strokeWidth="2" strokeDasharray="8 8" />
+                                <text x="10" y={mapY(0) - 10} className="text-sm font-bold fill-slate-700 font-mono">Nivel Ref (y=0)</text>
+                                
+                                {/* Origen */}
+                                <circle cx={mapX(0)} cy={mapY(0)} r="4" fill="#475569" />
+                            </g>
+
+                            {/* Calzada */}
+                            <rect x="0" y={mapY(-4.5)} width="800" height="20" fill="#475569" />
+                            <line x1="0" y1={mapY(-4.5)} x2="800" y2={mapY(-4.5)} stroke="#334155" strokeWidth="2" />
+
+                            {/* Torres */}
+                            <defs>
+                                <pattern id="brick" width="10" height="10" patternUnits="userSpaceOnUse">
+                                    <path d="M0 0h10v10h-10z" fill="none" stroke="#94a3b8" strokeWidth="1"/>
+                                </pattern>
+                            </defs>
+                            <rect x={mapX(-12)} y={mapY(12)} width="30" height="350" fill="url(#brick)" stroke="#64748b" strokeWidth="2"/>
+                            <rect x={mapX(12)} y={mapY(12)} width="30" height="350" fill="url(#brick)" stroke="#64748b" strokeWidth="2"/>
+
+                            {/* Cable Target */}
+                            <path d={generatePath(target.a, target.h, target.k)} fill="none" stroke="#ef4444" strokeWidth="4" strokeDasharray="10 6" opacity="0.5" />
+
+                            {/* Cable Usuario */}
+                            <path d={generatePath(a, h, k)} fill="none" stroke="#2563eb" strokeWidth="6" strokeLinecap="round" className="drop-shadow-lg" />
+                            
+                            {/* Puntos de anclaje visuales: Vértice y Punto P (Ahora sobre la parábola objetivo/roja) */}
+                            <g>
+                                {/* Vértice Target */}
+                                <circle cx={mapX(target.h)} cy={mapY(target.k)} r="6" fill="#ef4444" stroke="white" strokeWidth="2" />
+                                <text x={mapX(target.h)} y={mapY(target.k) - 15} fill="#ef4444" textAnchor="middle" fontWeight="bold" className="text-sm bg-white/80 px-1 rounded shadow-sm">
+                                    V({target.h.toFixed(1)}, {target.k.toFixed(1)})
+                                </text>
+
+                                {/* Punto P adicional Target */}
+                                <circle cx={mapX(pX)} cy={mapY(pY)} r="6" fill="#ef4444" stroke="white" strokeWidth="2" />
+                                <text x={mapX(pX)} y={mapY(pY) - 15} fill="#ef4444" textAnchor="middle" fontWeight="bold" className="text-sm bg-white/80 px-1 rounded shadow-sm">
+                                    P({pX.toFixed(1)}, {pY.toFixed(1)})
+                                </text>
+                            </g>
+                        </svg>
+                    </div>
+                </LabOverlayUI>
+            );
+        };
+
+        // --- Menú Principal ---
+        const App = () => {
+            const [mode, setMode] = useState('menu');
+
+            if (mode === 'bridge') return <BridgeLab onBack={() => setMode('menu')} />;
+            if (mode === 'ballistics') return <BallisticsLab onBack={() => setMode('menu')} />;
+            if (mode === 'optics') return <OpticsLab onBack={() => setMode('menu')} />;
+            if (mode === 'sound') return <SoundLab onBack={() => setMode('menu')} />;
+
+            return (
+                <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-200 font-sans text-slate-800 p-4 md:p-8 flex flex-col items-center justify-center">
+                    <div className="max-w-7xl w-full">
+                        <header className="text-center mb-12 md:mb-16">
+                            <div className="inline-block p-3 rounded-2xl bg-white shadow-xl mb-4 transform rotate-3">
+                                <Activity className="text-indigo-600" size={48} />
+                            </div>
+                            <h1 className="text-5xl md:text-7xl font-black text-slate-900 mb-6 bg-clip-text text-transparent bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 tracking-tight">
+                                Laboratorio de<br/>Transformaciones
+                            </h1>
+                            <p className="text-xl md:text-2xl text-slate-600 max-w-3xl mx-auto font-light font-sans">
+                                Domina las matemáticas visualizando cómo <span className="font-bold text-purple-600">a</span>, <span className="font-bold text-emerald-600">h</span> y <span className="font-bold text-amber-600">k</span> moldean el mundo real.
+                            </p>
+                        </header>
+
+                        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6 px-4">
+                            <Card 
+                                title="Balística" 
+                                icon={Crosshair}
+                                description="Física de proyectiles. Ajusta la parábola para el tiro perfecto."
+                                onClick={() => setMode('ballistics')}
+                                colorClass="bg-gradient-to-br from-orange-500 to-red-600 border-orange-400 shadow-orange-500/30"
+                                badge="Cuadrática (-)"
+                            />
+
+                            <Card 
+                                title="Óptica" 
+                                icon={Lightbulb}
+                                description="Reflexión de luz. Controla el foco y posición de la linterna."
+                                onClick={() => setMode('optics')}
+                                colorClass="bg-gradient-to-br from-yellow-400 to-amber-600 border-yellow-400 shadow-yellow-500/30"
+                                badge="Valor Absoluto"
+                            />
+
+                            <Card 
+                                title="Sonido" 
+                                icon={Music}
+                                description="Ingeniería de audio. Sincroniza ondas en el osciloscopio."
+                                onClick={() => setMode('sound')}
+                                colorClass="bg-gradient-to-br from-pink-500 to-rose-600 border-pink-400 shadow-pink-500/30"
+                                badge="Senoidal"
+                            />
+
+                            <Card 
+                                title="Civil" 
+                                icon={Anchor}
+                                description="Estructuras. Diseña la curvatura de puentes colgantes."
+                                onClick={() => setMode('bridge')}
+                                colorClass="bg-gradient-to-br from-blue-500 to-indigo-700 border-blue-400 shadow-blue-500/30"
+                                badge="Cuadrática (+)"
+                            />
+                        </div>
+                        
+                        <footer className="mt-20 text-center text-slate-400 text-sm font-medium tracking-wide uppercase font-sans">
+                            Simulador Interactivo para Ingeniería • Realizado por: Teresa Floriano
+                        </footer>
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>

@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Laboratorio de Llenado</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Estilos base para la tabla y scroll */
+        .scrollbar-hide::-webkit-scrollbar {
+            display: none;
+        }
+        .scrollbar-hide {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        
+        /* Animaciones suaves */
+        .transition-all-300 {
+            transition: all 0.3s ease;
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 font-sans text-slate-800 p-4 md:p-8">
+
+    <div class="max-w-6xl mx-auto">
+        
+        <!-- Header -->
+        <header class="mb-8 text-center">
+            <h1 class="text-3xl md:text-4xl font-extrabold text-indigo-900 mb-2 flex items-center justify-center gap-3">
+                <!-- Icono Droplets -->
+                <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7.29 6.75 7 5.3c-.29 1.45-1.14 2.84-2.29 3.76S3 11.1 3 12.25c0 2.22 1.8 4.05 4 4.05z"></path>
+                    <path d="M12.56 6.6A10.97 10.97 0 0 0 14 3.02c.5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a6.98 6.98 0 0 1-11.91 4.98"></path>
+                </svg>
+                Laboratorio de Llenado
+            </h1>
+            
+            <!-- Contenedor del título del problema y la función oculta -->
+            <div class="flex flex-col items-center gap-2 min-h-[32px]">
+                <p class="text-slate-600 text-lg">Simulación de llenado de recipientes</p>
+                <div id="functionContainer" class="hidden transition-all duration-500 transform origin-top">
+                     <span class="font-mono bg-blue-100 text-blue-800 px-3 py-1 rounded shadow-sm border border-blue-200 text-lg font-bold">
+                        h(t) = 3t + 1 
+                        <span class="text-sm font-normal text-blue-600 ml-2 border-l border-blue-300 pl-2">(Inicio: 1cm, Razón: 3cm/min)</span>
+                     </span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Layout -->
+        <div class="flex flex-col gap-6">
+            
+            <!-- TOP SECTION: Controls & Simulation (Side by Side) -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                
+                <!-- 1. Controls Card -->
+                <div class="bg-white rounded-2xl shadow-xl p-6 border border-indigo-50 flex flex-col justify-center h-full">
+                    <div class="flex justify-between items-center mb-4">
+                        <span class="font-bold text-slate-700">Forma del Recipiente:</span>
+                        <select id="shapeSelect" class="bg-indigo-50 border-none text-indigo-700 font-semibold rounded-lg px-3 py-1 focus:ring-2 focus:ring-indigo-300 outline-none cursor-pointer">
+                            <option value="cylinder">Cilindro (Lineal)</option>
+                            <option value="cone">Cono Invertido</option>
+                            <option value="flask">Matraz (Variable)</option>
+                        </select>
+                    </div>
+
+                    <div class="flex gap-4 justify-center mb-6">
+                        <button id="playBtn" class="flex items-center justify-center w-16 h-16 rounded-full bg-indigo-600 text-white hover:bg-indigo-700 hover:scale-105 transition-all shadow-lg">
+                            <!-- Play Icon -->
+                            <svg id="playIcon" xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ml-1"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+                            <!-- Pause Icon (Hidden by default) -->
+                            <svg id="pauseIcon" xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="hidden"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+                        </button>
+                        <button id="resetBtn" class="flex items-center justify-center w-16 h-16 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all shadow">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
+                        </button>
+                    </div>
+
+                    <div class="space-y-4">
+                        <div class="space-y-2">
+                            <div class="flex justify-between text-sm font-medium text-slate-500">
+                                <span id="speedLabel">Velocidad: 1x</span>
+                                <span id="timeLabel">Tiempo: 0.0 min</span>
+                            </div>
+                            <input id="speedInput" type="range" min="0.5" max="3" step="0.5" value="1" class="w-full h-2 bg-indigo-100 rounded-lg appearance-none cursor-pointer accent-indigo-600">
+                        </div>
+
+                        <!-- Visibility Toggles -->
+                        <div class="pt-4 border-t border-indigo-50">
+                            <span class="block text-xs font-bold text-slate-400 uppercase mb-3">Mostrar / Ocultar</span>
+                            <div class="flex flex-wrap gap-4 justify-center md:justify-start">
+                                <!-- Función Toggle -->
+                                <label class="flex items-center cursor-pointer select-none group">
+                                    <div class="relative">
+                                        <input type="checkbox" id="toggleFunction" class="sr-only peer">
+                                        <div class="w-9 h-5 bg-slate-200 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-indigo-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-600"></div>
+                                    </div>
+                                    <span class="ml-2 text-sm text-slate-600 font-medium group-hover:text-indigo-600 transition-colors">Función</span>
+                                </label>
+
+                                <!-- Gráfica Toggle -->
+                                <label class="flex items-center cursor-pointer select-none group">
+                                    <div class="relative">
+                                        <input type="checkbox" id="toggleGraph" checked class="sr-only peer">
+                                        <div class="w-9 h-5 bg-slate-200 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-indigo-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-600"></div>
+                                    </div>
+                                    <span class="ml-2 text-sm text-slate-600 font-medium group-hover:text-indigo-600 transition-colors">Gráfica</span>
+                                </label>
+                                
+                                <!-- Tabla Toggle -->
+                                <label class="flex items-center cursor-pointer select-none group">
+                                    <div class="relative">
+                                        <input type="checkbox" id="toggleTable" checked class="sr-only peer">
+                                        <div class="w-9 h-5 bg-slate-200 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-indigo-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-600"></div>
+                                    </div>
+                                    <span class="ml-2 text-sm text-slate-600 font-medium group-hover:text-indigo-600 transition-colors">Tabla</span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. Animation Container -->
+                <div class="bg-white rounded-2xl shadow-xl p-8 flex justify-center items-end h-[340px] relative overflow-hidden border border-indigo-50">
+                    <!-- Background Grid -->
+                    <div class="absolute inset-0 opacity-5 pointer-events-none" style="background-image: radial-gradient(#4f46e5 1px, transparent 1px); background-size: 20px 20px;"></div>
+
+                    <div class="relative z-10 w-[140px] h-[200px]">
+                        <svg width="100%" height="100%" viewBox="0 0 140 200" class="overflow-visible drop-shadow-2xl">
+                            <defs>
+                                <linearGradient id="waterGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+                                    <stop offset="0%" stop-color="#60a5fa" stop-opacity="0.9" />
+                                    <stop offset="100%" stop-color="#2563eb" stop-opacity="1" />
+                                </linearGradient>
+                                <mask id="shapeMask">
+                                    <path id="maskPath" d="" fill="white" />
+                                </mask>
+                                <pattern id="bubbles" x="0" y="0" width="20" height="20" patternUnits="userSpaceOnUse">
+                                    <circle cx="10" cy="10" r="1.5" fill="rgba(255,255,255,0.3)"/>
+                                </pattern>
+                            </defs>
+
+                            <!-- Container Outline (Back) -->
+                            <path id="backOutlinePath" d="" fill="#e0e7ff" stroke="#312e81" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity="0.3" />
+
+                            <!-- Water Fill Group -->
+                            <g mask="url(#shapeMask)">
+                                <rect id="waterRect" x="0" y="200" width="140" height="200" fill="url(#waterGradient)" />
+                                <rect id="bubbleRect" x="0" y="200" width="140" height="200" fill="url(#bubbles)" />
+                                <line id="surfaceLine" x1="0" y1="200" x2="140" y2="200" stroke="white" stroke-width="2" stroke-opacity="0.5" />
+                            </g>
+
+                            <!-- Container Outline (Front) -->
+                            <path id="frontOutlinePath" d="" fill="none" stroke="#1e1b4b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="drop-shadow-sm"/>
+                            
+                            <!-- Measurement Lines (Dynamic based on 30cm scale) -->
+                            <g id="rulerLines" stroke="#94a3b8" stroke-width="2"></g>
+                        </svg>
+
+                        <!-- Height Indicator Label -->
+                        <div id="heightLabel" class="absolute right-[-70px] bg-indigo-600 text-white text-xs font-bold px-2 py-1 rounded shadow transition-all duration-75" style="top: 188px;">
+                            1 cm
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- BOTTOM SECTION: Data & Graphs -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6" id="bottomSection">
+                
+                <!-- The Graph -->
+                <div id="graphContainer" class="bg-white rounded-2xl shadow-xl p-6 border border-indigo-50 relative transition-all duration-500">
+                    <h3 class="text-lg font-bold text-slate-700 mb-4 flex items-center gap-2">
+                        <span class="w-2 h-6 bg-indigo-500 rounded-full"></span>
+                        Gráfica Tiempo vs. Altura
+                    </h3>
+                    <div class="w-full h-64 flex items-center justify-center">
+                        <svg width="100%" height="100%" viewBox="0 0 250 180" class="overflow-visible">
+                            <!-- Axes -->
+                            <line x1="20" y1="160" x2="230" y2="160" stroke="#94a3b8" stroke-width="2" />
+                            <line x1="20" y1="20" x2="20" y2="160" stroke="#94a3b8" stroke-width="2" />
+                            
+                            <!-- Grid Lines (Y Axis - Height) -->
+                            <g opacity="0.5">
+                                <!-- 30 cm -->
+                                <line x1="20" y1="40" x2="230" y2="40" stroke="#e2e8f0" stroke-dasharray="4" />
+                                <text x="0" y="43" font-size="10" fill="#64748b">30</text>
+                                
+                                <!-- 20 cm -->
+                                <line x1="20" y1="80" x2="230" y2="80" stroke="#e2e8f0" stroke-dasharray="4" />
+                                <text x="0" y="83" font-size="10" fill="#64748b">20</text>
+                                
+                                <!-- 10 cm -->
+                                <line x1="20" y1="120" x2="230" y2="120" stroke="#e2e8f0" stroke-dasharray="4" />
+                                <text x="0" y="123" font-size="10" fill="#64748b">10</text>
+                            </g>
+
+                            <!-- Ghost Path (Full projection) -->
+                            <path id="ghostPath" d="" fill="none" stroke="#e2e8f0" stroke-width="2" stroke-dasharray="4" />
+
+                            <!-- Live Path -->
+                            <path id="livePath" d="M 20 160" fill="none" stroke="#3b82f6" stroke-width="3" stroke-linecap="round" />
+                            
+                            <!-- The Dot -->
+                            <circle id="graphDot" cx="20" cy="160" r="6" fill="#ef4444" stroke="white" stroke-width="2" class="drop-shadow-md"/>
+
+                            <!-- Labels -->
+                            <text x="125" y="180" font-size="12" fill="#64748b" text-anchor="middle">Tiempo (min)</text>
+                            <text x="10" y="10" font-size="12" fill="#64748b">Altura (cm)</text>
+                        </svg>
+                    </div>
+                    
+                    <!-- Insight Bubble -->
+                    <div id="insightBubble" class="absolute top-6 right-6 w-48 bg-blue-50 p-3 rounded-lg text-xs text-blue-800 border border-blue-100 hidden md:block">
+                        <strong>Observación:</strong>
+                        <p id="insightText">Selecciona una forma para ver su comportamiento.</p>
+                    </div>
+                </div>
+
+                <!-- The Table -->
+                <div id="tableContainer" class="bg-white rounded-2xl shadow-xl border border-indigo-50 overflow-hidden flex-1 flex flex-col transition-all duration-500">
+                    <div class="bg-slate-50 px-6 py-3 border-b border-slate-100 flex justify-between items-center shrink-0">
+                        <h3 class="font-bold text-slate-700">Registro de Datos</h3>
+                        <span id="tableTimeHeader" class="text-xs font-mono bg-white px-2 py-1 rounded border text-slate-500">t = 0 min</span>
+                    </div>
+                    <div class="overflow-y-auto max-h-60 p-0 relative h-full">
+                        <table class="w-full text-sm text-left">
+                            <thead class="text-xs text-slate-500 uppercase bg-slate-50 sticky top-0 z-10">
+                                <tr>
+                                    <th class="px-6 py-3">Tiempo (min)</th>
+                                    <th class="px-6 py-3">Altura (cm)</th>
+                                    <th class="px-6 py-3">Estado</th>
+                                </tr>
+                            </thead>
+                            <tbody id="dataTableBody">
+                                <!-- Filas generadas por JS -->
+                            </tbody>
+                        </table>
+                        <div id="startPrompt" class="absolute inset-0 flex items-center justify-center bg-white bg-opacity-80 text-slate-400 italic pointer-events-none">
+                            Inicia la simulación para ver los datos...
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- CONSTANTS & CONFIG ---
+        const CONTAINER_PIXEL_HEIGHT = 200;
+        const CONTAINER_WIDTH = 140;
+        const GRAPH_WIDTH = 250;
+        const GRAPH_HEIGHT = 180;
+        const PADDING = 20;
+        
+        // Problem Constants
+        const MAX_TIME = 10; // minutes
+        const INITIAL_HEIGHT_CM = 1;
+        const RATE_CM_PER_MIN = 3;
+        // Max height calculated for 10 mins: 1 + 3*10 = 31cm.
+        // We set axis max slightly higher for margin.
+        const AXIS_MAX_HEIGHT_CM = 35; 
+        const CONTAINER_MAX_CM = 31; // Maps 31cm to 200px
+
+        // --- STATE ---
+        let state = {
+            isPlaying: false,
+            time: 0,
+            shape: 'cylinder', // Default to cylinder for linear problem
+            speed: 1
+        };
+
+        let animationFrameId;
+        let lastTimestamp = 0;
+
+        // --- DOM ELEMENTS ---
+        const els = {
+            shapeSelect: document.getElementById('shapeSelect'),
+            playBtn: document.getElementById('playBtn'),
+            playIcon: document.getElementById('playIcon'),
+            pauseIcon: document.getElementById('pauseIcon'),
+            resetBtn: document.getElementById('resetBtn'),
+            speedInput: document.getElementById('speedInput'),
+            speedLabel: document.getElementById('speedLabel'),
+            timeLabel: document.getElementById('timeLabel'),
+            
+            // SVG Container Elements
+            maskPath: document.getElementById('maskPath'),
+            backOutlinePath: document.getElementById('backOutlinePath'),
+            frontOutlinePath: document.getElementById('frontOutlinePath'),
+            waterRect: document.getElementById('waterRect'),
+            bubbleRect: document.getElementById('bubbleRect'),
+            surfaceLine: document.getElementById('surfaceLine'),
+            heightLabel: document.getElementById('heightLabel'),
+            rulerLines: document.getElementById('rulerLines'),
+
+            // Graph Elements
+            ghostPath: document.getElementById('ghostPath'),
+            livePath: document.getElementById('livePath'),
+            graphDot: document.getElementById('graphDot'),
+            insightText: document.getElementById('insightText'),
+
+            // Table
+            dataTableBody: document.getElementById('dataTableBody'),
+            tableTimeHeader: document.getElementById('tableTimeHeader'),
+            startPrompt: document.getElementById('startPrompt'),
+            
+            // Visibility Controls
+            toggleGraph: document.getElementById('toggleGraph'),
+            toggleTable: document.getElementById('toggleTable'),
+            toggleFunction: document.getElementById('toggleFunction'),
+            graphContainer: document.getElementById('graphContainer'),
+            tableContainer: document.getElementById('tableContainer'),
+            functionContainer: document.getElementById('functionContainer'),
+            bottomSection: document.getElementById('bottomSection')
+        };
+
+        // --- MATH & GEOMETRY FUNCTIONS ---
+
+        // Returns Height in CM
+        function calculateHeightCM(t, currentShape) {
+            const t_clamped = Math.min(Math.max(t, 0), MAX_TIME);
+            
+            if (currentShape === 'cylinder') {
+                // Linear: h(t) = 3t + 1
+                return INITIAL_HEIGHT_CM + (RATE_CM_PER_MIN * t_clamped);
+            } else if (currentShape === 'cone') {
+                // For cone, if we assume constant VOLUME flow rate that produces 31cm at 10mins:
+                const startCube = Math.pow(INITIAL_HEIGHT_CM, 3);
+                const endCube = Math.pow(CONTAINER_MAX_CM, 3);
+                const volumeRange = endCube - startCube;
+                const progress = t_clamped / MAX_TIME;
+                const currentVolProxy = startCube + (volumeRange * progress);
+                return Math.pow(currentVolProxy, 1/3);
+
+            } else if (currentShape === 'flask') {
+                // Flask approximation
+                const p = t_clamped / MAX_TIME;
+                if (p < 0.6) {
+                    const subP = p / 0.6;
+                    return 1 + (11 * Math.pow(subP, 0.8)); // slight curve
+                } else {
+                    const subP = (p - 0.6) / 0.4;
+                    return 12 + (19 * subP);
+                }
+            }
+            return 0;
+        }
+
+        function getShapePath(s) {
+            const w = CONTAINER_WIDTH;
+            const h = CONTAINER_PIXEL_HEIGHT;
+            const mx = w / 2;
+            
+            if (s === 'cylinder') {
+                return `M ${mx - 50} 0 L ${mx - 50} ${h} Q ${mx} ${h + 10} ${mx + 50} ${h} L ${mx + 50} 0`;
+            } else if (s === 'cone') {
+                // V-shape / Funnel
+                return `M ${mx - 70} 0 L ${mx} ${h} L ${mx + 70} 0`;
+            } else if (s === 'flask') {
+                // Erlenmeyer
+                return `M ${mx - 15} 0 L ${mx - 15} ${h * 0.4} L ${mx - 60} ${h} L ${mx + 60} ${h} L ${mx + 15} ${h * 0.4} L ${mx + 15} 0`;
+            }
+            return '';
+        }
+
+        // --- RENDER LOGIC ---
+
+        // Map helpers for graph
+        const mapX = (t) => PADDING + (t / MAX_TIME) * (GRAPH_WIDTH - 2 * PADDING);
+        const mapY = (h_cm) => (GRAPH_HEIGHT - PADDING) - (h_cm / AXIS_MAX_HEIGHT_CM) * (GRAPH_HEIGHT - 2 * PADDING);
+
+        // Convert CM to Pixels for the Container View
+        const cmToPx = (cm) => {
+            return (cm / CONTAINER_MAX_CM) * CONTAINER_PIXEL_HEIGHT;
+        };
+
+        function drawRuler() {
+            // Draw lines every 5 cm
+            let svgContent = '';
+            for (let cm = 5; cm <= 30; cm += 5) {
+                const yPos = CONTAINER_PIXEL_HEIGHT - cmToPx(cm);
+                svgContent += `<line x1="150" y1="${yPos}" x2="160" y2="${yPos}" stroke="#94a3b8" stroke-width="2" />`;
+                svgContent += `<text x="165" y="${yPos + 3}" font-size="10" fill="#64748b">${cm}</text>`;
+            }
+            els.rulerLines.innerHTML = svgContent;
+        }
+
+        function updateUI() {
+            // 1. Update Controls UI
+            els.timeLabel.textContent = `Tiempo: ${state.time.toFixed(1)} min`;
+            els.playBtn.classList.toggle('bg-amber-100', state.isPlaying);
+            els.playBtn.classList.toggle('text-amber-600', state.isPlaying);
+            els.playBtn.classList.toggle('bg-indigo-600', !state.isPlaying);
+            els.playBtn.classList.toggle('text-white', !state.isPlaying);
+            
+            if(state.isPlaying) {
+                els.playIcon.classList.add('hidden');
+                els.pauseIcon.classList.remove('hidden');
+            } else {
+                els.playIcon.classList.remove('hidden');
+                els.pauseIcon.classList.add('hidden');
+            }
+
+            // 2. Update Container Shape & Water
+            const pathD = getShapePath(state.shape);
+            els.maskPath.setAttribute('d', pathD);
+            els.backOutlinePath.setAttribute('d', pathD);
+            els.frontOutlinePath.setAttribute('d', pathD);
+
+            const h_cm = calculateHeightCM(state.time, state.shape);
+            const h_px = cmToPx(h_cm);
+            const waterY = CONTAINER_PIXEL_HEIGHT - h_px;
+            
+            els.waterRect.setAttribute('y', waterY);
+            els.bubbleRect.setAttribute('y', waterY);
+            els.surfaceLine.setAttribute('y1', waterY);
+            els.surfaceLine.setAttribute('y2', waterY);
+            els.surfaceLine.setAttribute('x2', CONTAINER_WIDTH);
+
+            els.heightLabel.textContent = `${h_cm.toFixed(1)} cm`;
+            els.heightLabel.style.top = `${waterY - 12}px`;
+
+            // 3. Update Graph
+            // Ghost Path (Full projection)
+            let fullData = [];
+            const step = 0.5;
+            for(let t=0; t<=MAX_TIME; t+=step) {
+                fullData.push({t, h: calculateHeightCM(t, state.shape)});
+            }
+            
+            const ghostD = fullData.map((p, i) => 
+                `${i===0?'M':'L'} ${mapX(p.t)} ${mapY(p.h)}`
+            ).join(' ');
+            els.ghostPath.setAttribute('d', ghostD);
+
+            // Live Path (Partial)
+            const dotX = mapX(state.time);
+            const dotY = mapY(h_cm);
+            
+            // Reconstruct path up to current time
+            let partialD = `M ${mapX(0)} ${mapY(calculateHeightCM(0, state.shape))}`;
+            
+            // To make the drawing smooth, we sample points
+            const drawStep = 0.1;
+            for(let t=drawStep; t<=state.time; t+=drawStep) {
+                partialD += ` L ${mapX(t)} ${mapY(calculateHeightCM(t, state.shape))}`;
+            }
+            partialD += ` L ${dotX} ${dotY}`;
+            
+            els.livePath.setAttribute('d', partialD);
+            els.graphDot.setAttribute('cx', dotX);
+            els.graphDot.setAttribute('cy', dotY);
+
+            // Insight text
+            const insights = {
+                'cone': 'Aunque el flujo es constante, la altura sube muy rápido al principio (angosto) y lento al final (ancho).',
+                'cylinder': 'Aquí se cumple h(t) = 3t + 1. La gráfica es una línea recta porque el ancho es constante.',
+                'flask': 'La velocidad cambia: lento en la base esférica y muy rápido en el cuello estrecho.'
+            };
+            els.insightText.textContent = insights[state.shape];
+
+            // 4. Update Table
+            updateTable();
+        }
+
+        function initTable() {
+            els.dataTableBody.innerHTML = '';
+            // Generate integers 0 to 10
+            for(let t=0; t<=MAX_TIME; t++) {
+                const tr = document.createElement('tr');
+                tr.className = "border-b transition-colors duration-500";
+                tr.id = `row-${t}`;
+                tr.innerHTML = `
+                    <td class="px-6 py-3 font-mono">${t}</td>
+                    <td class="px-6 py-3 font-bold value-cell">-</td>
+                    <td class="px-6 py-3 status-cell">Esperando</td>
+                `;
+                els.dataTableBody.appendChild(tr);
+            }
+        }
+
+        function updateTable() {
+            els.tableTimeHeader.textContent = `t = ${Math.floor(state.time)} min`;
+            
+            if (state.time > 0.1) {
+                els.startPrompt.classList.add('hidden');
+            } else {
+                els.startPrompt.classList.remove('hidden');
+            }
+
+            for(let t=0; t<=MAX_TIME; t++) {
+                const row = document.getElementById(`row-${t}`);
+                const isActive = Math.abs(t - state.time) < 0.25; // Narrower active window
+                const isPast = t < state.time;
+                const hVal = calculateHeightCM(t, state.shape).toFixed(1);
+
+                // Reset classes
+                row.className = "border-b transition-colors duration-300";
+
+                const valCell = row.querySelector('.value-cell');
+                const statusCell = row.querySelector('.status-cell');
+
+                if (isActive) {
+                    row.classList.add('bg-blue-100', 'text-blue-900', 'font-bold', 'scale-[1.02]', 'origin-left');
+                    valCell.textContent = hVal;
+                    statusCell.innerHTML = `<div class="flex items-center"><div class="w-2 h-2 bg-blue-500 rounded-full animate-ping mr-2"></div>Midiendo...</div>`;
+                } else if (isPast) {
+                    row.classList.add('bg-white', 'text-slate-600');
+                    valCell.textContent = hVal;
+                    statusCell.textContent = 'Registrado';
+                } else {
+                    if (t > state.time + 1.5) {
+                         row.classList.add('opacity-30', 'bg-slate-50');
+                    } else {
+                        row.classList.add('opacity-100', 'bg-slate-50', 'text-slate-400');
+                    }
+                    valCell.textContent = '-';
+                    statusCell.textContent = 'Esperando';
+                }
+            }
+        }
+
+        // --- ANIMATION LOOP ---
+
+        function animate(timestamp) {
+            if (!lastTimestamp) lastTimestamp = timestamp;
+            const deltaTime = (timestamp - lastTimestamp) / 1000;
+            lastTimestamp = timestamp;
+
+            if (state.isPlaying) {
+                // deltaTime is in seconds.
+                state.time += deltaTime * state.speed;
+                
+                if (state.time >= MAX_TIME) {
+                    state.time = MAX_TIME;
+                    state.isPlaying = false;
+                }
+                updateUI();
+            }
+            
+            animationFrameId = requestAnimationFrame(animate);
+        }
+
+        // --- EVENT LISTENERS ---
+
+        els.playBtn.addEventListener('click', () => {
+            state.isPlaying = !state.isPlaying;
+            if (state.isPlaying && state.time >= MAX_TIME) {
+                state.time = 0;
+            }
+            updateUI();
+        });
+
+        els.resetBtn.addEventListener('click', () => {
+            state.isPlaying = false;
+            state.time = 0;
+            updateUI();
+        });
+
+        els.shapeSelect.addEventListener('change', (e) => {
+            state.shape = e.target.value;
+            state.time = 0;
+            state.isPlaying = false;
+            initTable(); 
+            updateUI();
+        });
+
+        els.speedInput.addEventListener('input', (e) => {
+            state.speed = parseFloat(e.target.value);
+            els.speedLabel.textContent = `Velocidad: ${state.speed}x`;
+        });
+        
+        // Visibility Handlers
+        function updateVisibility() {
+            // Function
+            if (els.toggleFunction.checked) {
+                els.functionContainer.classList.remove('hidden');
+                els.functionContainer.classList.add('block');
+            } else {
+                els.functionContainer.classList.add('hidden');
+                els.functionContainer.classList.remove('block');
+            }
+
+            // Graph
+            if (els.toggleGraph.checked) {
+                els.graphContainer.classList.remove('hidden');
+            } else {
+                els.graphContainer.classList.add('hidden');
+            }
+            
+            // Table
+            if (els.toggleTable.checked) {
+                els.tableContainer.classList.remove('hidden');
+            } else {
+                els.tableContainer.classList.add('hidden');
+            }
+            
+            // Adjust grid if everything is hidden
+            if (!els.toggleGraph.checked && !els.toggleTable.checked) {
+                els.bottomSection.classList.add('hidden');
+            } else {
+                els.bottomSection.classList.remove('hidden');
+            }
+        }
+
+        els.toggleFunction.addEventListener('change', updateVisibility);
+        els.toggleGraph.addEventListener('change', updateVisibility);
+        els.toggleTable.addEventListener('change', updateVisibility);
+
+        // --- INIT ---
+        drawRuler();
+        initTable();
+        updateUI();
+        updateVisibility();
+        animationFrameId = requestAnimationFrame(animate);
+
+    </script>
+</body>
+</html>

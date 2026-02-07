@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Guía Maestra de Ecuaciones</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <!-- Babel para JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .animate-fade-in { animation: fadeIn 0.5s ease-out; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // --- CONFIGURACIÓN ---
+        // Para habilitar la IA, obtén una key en: https://aistudio.google.com/app/apikey
+        const apiKey = ""; 
+
+        // --- ICONOS (SVG Inline para evitar dependencias externas complejas) ---
+        const Icons = {
+            Scale: (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></svg>,
+            ArrowRight: (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>,
+            Check: (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>,
+            RotateCcw: (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>,
+            Home: (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>,
+            BookOpen: (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>,
+            ChevronLeft: (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6"/></svg>,
+            ChevronRight: (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6"/></svg>,
+            Target: (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>,
+            Brain: (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 1.98-3A2.5 2.5 0 0 1 9.5 2Z"/><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-1.98-3A2.5 2.5 0 0 0 14.5 2Z"/></svg>,
+            TrendingUp: (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>,
+            X: (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>,
+            List: (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>,
+            Footprints: (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 11 3.8 11 8c0 1.25-.5 2-1.5 3-.56.56-1.5 1.5-2 3a7.5 7.5 0 0 0-.5 2"/><path d="M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 13 7.8 13 12c0 1.25.5 2 1.5 3 .56.56 1.5 1.5 2 3 .5.9.5 1.5.5 2Z"/><path d="M16 17h4"/><path d="M4 13h4"/></svg>,
+            PenTool: (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m12 19 7-7 3 3-7 7-3-3z"/><path d="m18 13-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="m2 2 7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg>,
+            CheckSquare: (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>,
+            Zap: (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>,
+            Search: (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>,
+            Layout: (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><line x1="3" x2="21" y1="9" y2="9"/><line x1="9" x2="9" y1="21" y2="9"/></svg>,
+            Sparkles: (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/><path d="M5 3v4"/><path d="M9 3v4"/><path d="M3 5h4"/><path d="M3 9h4"/></svg>,
+            Send: (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="22" x2="11" y1="2" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>,
+            Loader2: (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>,
+            Lightbulb: (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="9" x2="15" y1="18" y2="18"/><line x1="10" x2="14" y1="22" y2="22"/><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 12 3a4.65 4.65 0 0 0-4.5 5.4c.55 1.39 1.41 2.35 2.59 3.6"/></svg>
+        };
+
+        // --- COMPONENTES AUXILIARES ---
+
+        const Card = ({ children, className = "", onClick }) => (
+            <div onClick={onClick} className={`bg-white rounded-xl shadow-lg overflow-hidden border border-slate-200 cursor-pointer hover:shadow-xl transition-all ${className}`}>
+                {children}
+            </div>
+        );
+
+        const ActionButton = ({ onClick, children, variant = "primary", disabled = false, className = "" }) => {
+            const baseStyle = "px-4 py-2 rounded-lg font-bold flex items-center justify-center gap-2 transition-all transform active:scale-95 disabled:opacity-50 disabled:scale-100 disabled:cursor-not-allowed";
+            const variants = {
+                primary: "bg-indigo-600 text-white hover:bg-indigo-700 shadow-md",
+                secondary: "bg-emerald-500 text-white hover:bg-emerald-600 shadow-md",
+                outline: "border-2 border-indigo-600 text-indigo-600 hover:bg-indigo-50",
+                danger: "bg-rose-500 text-white hover:bg-rose-600",
+                disabled: "bg-slate-200 text-slate-400"
+            };
+            return (
+                <button onClick={onClick} disabled={disabled} className={`${baseStyle} ${disabled ? variants.disabled : variants[variant]} ${className}`}>
+                    {children}
+                </button>
+            );
+        };
+
+        const NavButton = ({ onClick, isActive, children, icon: Icon }) => (
+            <button onClick={onClick} className={`flex items-center gap-2 px-6 py-3 font-bold text-sm md:text-base transition-all duration-200 border-b-4 ${isActive ? "bg-slate-100 text-indigo-800 border-indigo-600" : "bg-white text-slate-600 border-transparent hover:bg-slate-50 hover:border-slate-200"}`}>
+                {Icon && <Icon size={18} className={isActive ? "text-indigo-600" : "text-slate-400"} />}
+                {children}
+            </button>
+        );
+
+        const ModuleButton = ({ onClick, isActive, label, id, icon: Icon }) => (
+            <button onClick={onClick} className={`w-full text-left px-4 py-3 rounded-lg text-sm font-medium transition-all border flex items-center gap-3 ${isActive ? "bg-indigo-600 text-white border-indigo-700 shadow-md transform scale-[1.02]" : "bg-white text-slate-600 border-slate-200 hover:border-indigo-300 hover:text-indigo-600 hover:bg-indigo-50"}`}>
+                <span className={`flex-shrink-0 w-6 h-6 flex items-center justify-center rounded text-xs font-bold ${isActive ? "bg-indigo-500 text-white" : "bg-slate-100 text-slate-500"}`}>{id}</span>
+                <span className="truncate flex-1">{label}</span>
+                {Icon && <Icon size={16} className={isActive ? "text-indigo-200" : "text-slate-400"} />}
+            </button>
+        );
+
+        const FeedbackBox = ({ type, children }) => {
+            const styles = {
+                success: "bg-green-50 text-green-800 border-green-200",
+                error: "bg-red-50 text-red-800 border-red-200",
+                info: "bg-blue-50 text-blue-800 border-blue-200",
+                warning: "bg-amber-50 text-amber-800 border-amber-200"
+            };
+            return <div className={`p-4 rounded-lg border ${styles[type]} mb-4 animate-fade-in text-center shadow-sm`}>{children}</div>;
+        };
+
+        // --- TUTOR IA ---
+        const AITutor = ({ contextTopic, contextSection }) => {
+            const [isOpen, setIsOpen] = useState(false);
+            const [messages, setMessages] = useState([{ role: 'assistant', text: '¡Hola! Soy tu profe virtual. ¿En qué te puedo ayudar hoy con las matemáticas?' }]);
+            const [input, setInput] = useState('');
+            const [isLoading, setIsLoading] = useState(false);
+            const messagesEndRef = useRef(null);
+
+            useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, isOpen]);
+
+            const callGemini = async (userText, overridePrompt = null) => {
+                if (!apiKey) {
+                    setMessages(prev => [...prev, { role: 'user', text: userText }, { role: 'assistant', text: "⚠️ Para usar esta función, necesitas configurar una API Key de Gemini en el archivo HTML." }]);
+                    return;
+                }
+                setIsLoading(true);
+                const newMessages = [...messages, { role: 'user', text: userText }];
+                setMessages(newMessages);
+                setInput('');
+
+                try {
+                    const systemContext = `Eres un profesor de matemáticas experto...`; // (Contexto resumido)
+                    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ contents: [{ parts: [{ text: overridePrompt || userText }] }] })
+                    });
+                    const data = await response.json();
+                    const aiText = data.candidates?.[0]?.content?.parts?.[0]?.text || "Lo siento, tuve un problema. Intenta de nuevo.";
+                    setMessages([...newMessages, { role: 'assistant', text: aiText }]);
+                } catch (error) {
+                    setMessages([...newMessages, { role: 'assistant', text: "Error de conexión." }]);
+                } finally { setIsLoading(false); }
+            };
+
+            return (
+                <>
+                    <button onClick={() => setIsOpen(!isOpen)} className={`fixed bottom-6 right-6 z-50 p-4 rounded-full shadow-2xl transition-all duration-300 flex items-center gap-2 ${isOpen ? 'bg-red-500 rotate-90' : 'bg-gradient-to-r from-indigo-600 to-purple-600 hover:scale-110'}`}>
+                        {isOpen ? <Icons.X color="white" /> : <Icons.Sparkles color="white" fill="white" />}
+                        {!isOpen && <span className="text-white font-bold pr-2">Tu Profe AI</span>}
+                    </button>
+                    {isOpen && (
+                        <div className="fixed bottom-24 right-6 z-50 w-full max-w-sm bg-white rounded-2xl shadow-2xl border border-indigo-100 flex flex-col overflow-hidden animate-fade-in" style={{height: '500px'}}>
+                            <div className="bg-gradient-to-r from-indigo-600 to-purple-600 p-4 text-white"><h3 className="font-bold flex items-center gap-2"><Icons.Brain size={20} /> Profe Virtual</h3><p className="text-xs text-indigo-100 opacity-90 truncate">Ayudando con: {contextTopic || 'Matemáticas'}</p></div>
+                            <div className="flex-1 overflow-y-auto p-4 bg-slate-50 space-y-4">
+                                {messages.map((msg, idx) => (
+                                    <div key={idx} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}><div className={`max-w-[85%] p-3 rounded-2xl text-sm shadow-sm ${msg.role === 'user' ? 'bg-indigo-600 text-white rounded-br-none' : 'bg-white text-slate-700 border border-slate-200 rounded-bl-none'}`}>{msg.text}</div></div>
+                                ))}
+                                {isLoading && <div className="flex justify-start"><div className="bg-white p-3 rounded-2xl rounded-bl-none shadow-sm border border-slate-200 flex items-center gap-2"><Icons.Loader2 className="animate-spin text-indigo-600" size={16} /><span className="text-xs text-slate-500">Pensando...</span></div></div>}
+                                <div ref={messagesEndRef} />
+                            </div>
+                            <div className="p-3 bg-white border-t border-slate-200">
+                                <form onSubmit={(e) => { e.preventDefault(); if(input.trim()) callGemini(input); }} className="flex gap-2">
+                                    <input type="text" value={input} onChange={(e) => setInput(e.target.value)} placeholder="Escribe tu duda..." className="flex-1 text-sm p-2 border border-slate-300 rounded-lg outline-none focus:border-indigo-500" disabled={isLoading} />
+                                    <button type="submit" disabled={isLoading || !input.trim()} className="bg-indigo-600 text-white p-2 rounded-lg hover:bg-indigo-700 disabled:opacity-50"><Icons.Send size={18} /></button>
+                                </form>
+                            </div>
+                        </div>
+                    )}
+                </>
+            );
+        };
+
+        // --- MÓDULOS ---
+        const S1_Concepto = () => (
+            <div className="space-y-6 animate-fade-in">
+                <div className="bg-indigo-50 p-6 rounded-xl border-l-4 border-indigo-500">
+                    <h3 className="text-xl font-bold text-indigo-900 mb-2">1. ¿Qué es una ecuación?</h3>
+                    <p className="text-indigo-800 mb-4">Una ecuación es una <b>igualdad matemática</b> entre dos expresiones, donde aparece al menos una incógnita.</p>
+                    <div className="bg-white p-6 rounded-lg border-2 border-indigo-100 flex justify-center items-center shadow-sm">
+                        <svg width="240" height="100" viewBox="0 0 240 100" className="w-full max-w-sm">
+                            <rect x="20" y="20" width="80" height="60" rx="8" fill="#e0e7ff" stroke="#4f46e5" strokeWidth="2"/><text x="60" y="55" fontSize="24" textAnchor="middle" fill="#3730a3" fontWeight="bold">3x + 5</text>
+                            <text x="120" y="58" fontSize="32" textAnchor="middle" fill="#475569" fontWeight="bold">=</text>
+                            <rect x="140" y="20" width="80" height="60" rx="8" fill="#dcfce7" stroke="#16a34a" strokeWidth="2"/><text x="180" y="55" fontSize="24" textAnchor="middle" fill="#14532d" fontWeight="bold">17</text>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+        );
+
+        const S1_Balanza = () => {
+            const [level, setLevel] = useState(0);
+            const exercises = [{ target: 5, added: 2, solution: 3, text: "x + 2 = 5" }, { target: 10, added: 4, solution: 6, text: "x + 4 = 10" }, { target: 8, added: 3, solution: 5, text: "x + 3 = 8" }];
+            const currentEx = exercises[level];
+            const [leftWeight, setLeftWeight] = useState(currentEx.solution + currentEx.added);
+            const [rightWeight, setRightWeight] = useState(currentEx.target);
+            const [msg, setMsg] = useState("La balanza está equilibrada. ¿Qué debes quitar?");
+            const [msgType, setMsgType] = useState("info");
+            const [isSolved, setIsSolved] = useState(false);
+
+            useEffect(() => { setLeftWeight(currentEx.solution + currentEx.added); setRightWeight(currentEx.target); setIsSolved(false); setMsg("Balanza equilibrada. Despeja la x."); setMsgType("info"); }, [level]);
+            useEffect(() => {
+                if (Math.abs(leftWeight - rightWeight) > 0.1) { setMsg("¡CUIDADO! Se desequilibró."); setMsgType("error"); }
+                else if (leftWeight === currentEx.solution) { setIsSolved(true); setMsg(`¡EXCELENTE! x = ${leftWeight}`); setMsgType("success"); }
+                else if (leftWeight > currentEx.solution) { setMsg("Sigue equilibrada, pero la x no está sola."); setMsgType("info"); }
+                else { setMsg("Te pasaste quitando peso."); setMsgType("warning"); }
+            }, [leftWeight, rightWeight]);
+
+            const modify = (val) => { setLeftWeight(prev => prev + val); setRightWeight(prev => prev + val); };
+            const modifyOne = (side, val) => { if(side==='left') setLeftWeight(p=>p+val); else setRightWeight(p=>p+val); };
+
+            return (
+                <div className="space-y-4 animate-fade-in text-slate-800">
+                    <div className="flex justify-between items-center bg-amber-50 p-4 rounded-xl border-l-4 border-amber-500">
+                        <h3 className="font-bold text-lg text-amber-900">Ejercicio {level + 1} de {exercises.length}</h3>
+                        {isSolved && level < exercises.length - 1 && <ActionButton onClick={() => setLevel(level + 1)} variant="primary" className="animate-bounce">Siguiente <Icons.ArrowRight size={16}/></ActionButton>}
+                    </div>
+                    <div className="flex flex-col items-center py-4 bg-white rounded-xl border shadow-sm relative">
+                        <div className="w-full flex justify-center mb-6"><div className="bg-slate-800 text-white font-mono text-2xl font-bold px-8 py-3 rounded-xl shadow-lg border-2 border-slate-600">{currentEx.text}</div></div>
+                        <div className="relative w-64 h-80 mb-8 flex justify-center items-center">
+                            <div className={`absolute top-1/2 left-0 w-full h-3 bg-slate-400 rounded-full transition-transform duration-500 origin-center z-10 ${leftWeight > rightWeight ? '-rotate-12' : leftWeight < rightWeight ? 'rotate-12' : 'rotate-0'}`}></div>
+                            <div className={`absolute left-0 top-1/2 transition-all duration-500 flex flex-col items-center z-20 ${leftWeight > rightWeight ? 'mt-8' : leftWeight < rightWeight ? '-mt-8' : 'mt-0'}`}>
+                                <div className="w-1 bg-slate-300 h-24"></div>
+                                <div className="w-24 h-24 bg-blue-100 border-b-4 border-blue-400 rounded-lg flex flex-col items-center justify-end font-bold text-slate-700 shadow-md p-2">
+                                    <div className="text-xs text-blue-400 font-bold uppercase">Izquierda</div><div className="flex gap-1 items-end mb-1"><div className="w-8 h-8 bg-indigo-600 text-white flex items-center justify-center rounded shadow-sm">x</div>{leftWeight > currentEx.solution && <div className="w-6 h-6 bg-blue-300 flex items-center justify-center rounded text-xs shadow-sm">{leftWeight - currentEx.solution}</div>}</div>
+                                </div>
+                            </div>
+                            <div className={`absolute right-0 top-1/2 transition-all duration-500 flex flex-col items-center z-20 ${rightWeight > leftWeight ? 'mt-8' : rightWeight < leftWeight ? '-mt-8' : 'mt-0'}`}>
+                                <div className="w-1 bg-slate-300 h-24"></div>
+                                <div className="w-24 h-24 bg-emerald-100 border-b-4 border-emerald-400 rounded-lg flex flex-col items-center justify-end font-bold text-slate-700 shadow-md p-2">
+                                    <div className="text-xs text-emerald-500 font-bold uppercase">Derecha</div><div className="w-8 h-8 bg-emerald-500 text-white flex items-center justify-center rounded mb-1 shadow-sm">{rightWeight}</div>
+                                </div>
+                            </div>
+                            <div className="absolute left-1/2 top-1/2 transform -translate-x-1/2 -translate-y-1/2 w-6 h-6 bg-slate-700 rounded-full z-30 border-2 border-white shadow-sm"></div>
+                            <div className="absolute left-1/2 top-1/2 transform -translate-x-1/2 w-0 h-0 border-l-[30px] border-l-transparent border-r-[30px] border-r-transparent border-b-[80px] border-b-slate-600 mt-2 z-0"></div>
+                        </div>
+                        <div className="w-full px-6 mb-6"><FeedbackBox type={msgType}>{msg}</FeedbackBox></div>
+                        {!isSolved && <div className="w-full px-8 flex justify-center gap-4 mb-6"><ActionButton variant="danger" onClick={() => modify(-1)}>-1 Ambos Lados</ActionButton><ActionButton variant="outline" onClick={() => modifyOne('left', -1)}>-1 Solo Izquierda</ActionButton></div>}
+                        <button onClick={() => {setLevel(level); setLeftWeight(currentEx.solution + currentEx.added); setRightWeight(currentEx.target); setIsSolved(false);}} className="mt-2 bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold py-2 px-4 rounded-full flex items-center gap-2 shadow-md"><Icons.RotateCcw size={14} /> Reiniciar</button>
+                    </div>
+                </div>
+            );
+        };
+
+        const S1_Ejercicios = () => {
+            const [level, setLevel] = useState(0);
+            const [currentStepIndex, setCurrentStepIndex] = useState(0);
+            const [opType, setOpType] = useState('add');
+            const [opVal, setOpVal] = useState('');
+            const [resultEq, setResultEq] = useState('');
+            const [feedback, setFeedback] = useState(null);
+            const [isSolved, setIsSolved] = useState(false);
+
+            const exercises = [
+                { id: 1, eq: "x + 5 = 12", steps: [{ type: 'sub', val: 5, targetEq: "x=7", hint: "El 5 suma. ¡Réstralo!" }] },
+                { id: 2, eq: "x - 8 = 10", steps: [{ type: 'add', val: 8, targetEq: "x=18", hint: "El 8 resta. ¡Súmalo!" }] },
+                { id: 3, eq: "3x = 15", steps: [{ type: 'div', val: 3, targetEq: "x=5", hint: "El 3 multiplica. ¡Divide!" }] },
+                { id: 4, eq: "2x + 4 = 10", steps: [{ type: 'sub', val: 4, targetEq: "2x=6", hint: "Paso 1: Elimina la suma." }, { type: 'div', val: 2, targetEq: "x=3", hint: "Paso 2: Elimina la multiplicación." }] },
+                { id: 5, eq: "3x - 1 = 8", steps: [{ type: 'add', val: 1, targetEq: "3x=9", hint: "Paso 1: Elimina la resta." }, { type: 'div', val: 3, targetEq: "x=3", hint: "Paso 2: Elimina la multiplicación." }] }
+            ];
+
+            const currentEx = exercises[level];
+            const currentStepData = currentEx.steps[currentStepIndex];
+
+            useEffect(() => { setCurrentStepIndex(0); setOpType('add'); setOpVal(''); setResultEq(''); setFeedback(null); setIsSolved(false); }, [level]);
+            useEffect(() => { setOpType('add'); setOpVal(''); setResultEq(''); setFeedback(null); }, [currentStepIndex]);
+
+            const checkStep = () => {
+                const val = parseInt(opVal);
+                const eqUser = resultEq.replace(/\s/g, '').toLowerCase();
+                const eqTarget = currentStepData.targetEq.replace(/\s/g, '').toLowerCase();
+
+                if (opType !== currentStepData.type || val !== currentStepData.val) { setFeedback({ type: 'error', msg: `Operación incorrecta. ${currentStepData.hint}` }); return; }
+                if (eqUser !== eqTarget) { setFeedback({ type: 'warning', msg: `Ecuación mal escrita. Debería ser: ${currentStepData.targetEq}` }); return; }
+
+                if (currentStepIndex < currentEx.steps.length - 1) { setFeedback({ type: 'success', msg: "¡Bien! Siguiente paso." }); setTimeout(() => setCurrentStepIndex(p => p + 1), 1500); }
+                else { setFeedback({ type: 'success', msg: "¡Excelente!" }); setIsSolved(true); }
+            };
+
+            return (
+                <div className="space-y-6 animate-fade-in">
+                    <div className="flex justify-between items-center mb-4 bg-indigo-50 p-4 rounded-xl border border-indigo-100">
+                        <h3 className="font-bold text-xl text-indigo-900">Práctica {level + 1}/5</h3>
+                        {isSolved && level < exercises.length - 1 && <ActionButton onClick={() => setLevel(level + 1)} variant="secondary">Siguiente <Icons.ArrowRight size={16}/></ActionButton>}
+                    </div>
+                    <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex flex-col items-center gap-6">
+                        <div className="text-4xl font-mono font-bold text-indigo-900 bg-slate-100 px-8 py-4 rounded-lg border-2 border-slate-300">{currentStepIndex === 0 ? currentEx.eq : currentEx.steps[0].targetEq}</div>
+                        {!isSolved ? (
+                            <div className="w-full max-w-lg space-y-6 bg-slate-50 p-6 rounded-xl border border-slate-200">
+                                <h4 className="font-bold text-slate-700">Paso {currentStepIndex + 1}: Selecciona la operación</h4>
+                                <div className="grid grid-cols-2 gap-4">
+                                    <select value={opType} onChange={(e) => setOpType(e.target.value)} className="w-full p-3 border rounded-lg"><option value="add">Sumar (+)</option><option value="sub">Restar (-)</option><option value="mult">Multiplicar (*)</option><option value="div">Dividir (/)</option></select>
+                                    <input type="number" value={opVal} onChange={(e) => setOpVal(e.target.value)} placeholder="Cantidad" className="w-full p-3 border rounded-lg text-center"/>
+                                </div>
+                                <input type="text" value={resultEq} onChange={(e) => setResultEq(e.target.value)} placeholder="Ec. Resultante (ej: x=5)" className="w-full p-3 border rounded-lg text-center font-mono text-lg"/>
+                                <ActionButton onClick={checkStep} className="w-full py-3">Validar</ActionButton>
+                                {feedback && <FeedbackBox type={feedback.type}>{feedback.msg}</FeedbackBox>}
+                            </div>
+                        ) : (
+                            <div className="bg-green-50 p-8 rounded-xl text-center"><Icons.Check className="w-16 h-16 text-green-600 mx-auto" /><h3 className="text-2xl font-bold text-green-800">¡Resuelto!</h3></div>
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        const Quiz = ({ questions }) => {
+            const [score, setScore] = useState(0);
+            const [showResult, setShowResult] = useState(false);
+            const handleSubmit = (e) => { e.preventDefault(); let s=0; questions.forEach((q,i)=>{if(new FormData(e.target).get(`q${i}`)===q.correct)s++}); setScore(s); setShowResult(true); };
+            if(showResult) return <div className="text-center space-y-4 animate-fade-in"><div className="text-4xl">🏆</div><h3 className="text-2xl font-bold text-slate-800">Tu Resultado</h3><p className="text-xl">Obtuviste <span className="font-bold text-indigo-600">{score}</span> de {questions.length} correctas.</p><ActionButton onClick={()=>setShowResult(false)} variant="outline">Intentar de nuevo</ActionButton></div>;
+            return <form onSubmit={handleSubmit} className="space-y-6 animate-fade-in">{questions.map((q,i)=><div key={i} className="bg-white p-4 rounded-lg shadow-sm border border-slate-200"><p className="font-bold mb-3">{i+1}. {q.text}</p><div className="space-y-2">{q.opts.map((opt,j)=><label key={j} className="flex items-center gap-2 cursor-pointer p-2"><input type="radio" name={`q${i}`} value={opt} className="accent-indigo-600" required/><span>{opt}</span></label>)}</div></div>)}<ActionButton className="w-full">Calificar</ActionButton></form>;
+        };
+
+        const S1_Pasos = () => (<div className="space-y-4 animate-fade-in"><h3 className="font-bold text-xl">Pasos Generales</h3><div className="space-y-3">{[{t:"1. Identificar",d:"Localiza la variable x."},{t:"2. Agrupar",d:"Mueve variables al mismo lado."},{t:"3. Operar Inverso",d:"Elimina sumas/restas."},{t:"4. Despejar",d:"Elimina multiplicaciones."}].map((s,i)=><div key={i} className="flex gap-3 bg-white p-3 rounded-lg border border-slate-100"><div className="bg-indigo-600 text-white w-8 h-8 rounded-full flex items-center justify-center font-bold flex-shrink-0">{i+1}</div><div><h4 className="font-bold">{s.t}</h4><p className="text-sm text-slate-600">{s.d}</p></div></div>)}</div></div>);
+        const S1_Ejemplo = () => (<div className="text-center p-8 bg-white rounded border">Ejemplo interactivo 4x - 7 = 13 (Simulado)</div>);
+        
+        // --- COMPONENTE APP ---
+        const App = () => {
+            const [activeSection, setActiveSection] = useState('home');
+            const [activeModuleIndex, setActiveModuleIndex] = useState(null);
+
+            const modulesS1 = [
+                { id: '1.1', title: '¿Qué es una ecuación?', comp: <S1_Concepto />, icon: Icons.Search },
+                { id: '1.2', title: 'Símil de la Balanza', comp: <S1_Balanza />, icon: Icons.Scale },
+                { id: '1.3', title: 'Pasos Generales', comp: <S1_Pasos />, icon: Icons.Footprints },
+                { id: '1.4', title: 'Ejemplo Resuelto', comp: <S1_Ejemplo />, icon: Icons.BookOpen },
+                { id: '1.5', title: 'Ejercicios de Práctica', comp: <S1_Ejercicios />, icon: Icons.PenTool },
+                { id: '1.6', title: 'Mini Evaluación', comp: <Quiz questions={[{ text: "¿Primer paso para 3x-5=10?", opts: ["Restar 3","Sumar 5"], correct: "Sumar 5" }]} />, icon: Icons.CheckSquare }
+            ];
+            const modulesS2 = [
+                { id: '2.1', title: 'Ecuación de 2do Grado', comp: <div className="p-4">Contenido de 2do grado...</div>, icon: Icons.TrendingUp }
+            ];
+
+            const handleSectionChange = (section) => { setActiveSection(section); setActiveModuleIndex(section !== 'home' ? 0 : null); };
+            const currentModules = activeSection === 'sec1' ? modulesS1 : modulesS2;
+
+            return (
+                <div className="min-h-screen flex flex-col">
+                    <nav className="bg-white shadow-sm border-b px-4 pt-4 sticky top-0 z-50 flex-none"><div className="max-w-7xl mx-auto flex gap-1 justify-center md:justify-start"><NavButton onClick={() => handleSectionChange('home')} isActive={activeSection === 'home'} icon={Icons.Home}>Inicio</NavButton><NavButton onClick={() => handleSectionChange('sec1')} isActive={activeSection === 'sec1'} icon={Icons.Target}>1° Grado</NavButton><NavButton onClick={() => handleSectionChange('sec2')} isActive={activeSection === 'sec2'} icon={Icons.TrendingUp}>2° Grado</NavButton></div></nav>
+                    <div className="flex-1 max-w-7xl mx-auto w-full p-4 md:p-6 flex flex-col md:flex-row gap-6">
+                        <div className="flex-1 order-2 md:order-1 min-h-[600px]">
+                            {activeSection === 'home' ? (
+                                <div className="text-center py-10 animate-fade-in"><h1 className="text-4xl font-extrabold text-indigo-900 mb-4">Guía Maestra de Ecuaciones</h1><p className="text-xl text-slate-600 mb-8">Domina las matemáticas a tu ritmo.</p><div className="grid md:grid-cols-2 gap-6 max-w-2xl mx-auto"><Card onClick={() => handleSectionChange('sec1')} className="p-6 border-l-4 border-l-blue-500"><h3 className="font-bold text-lg text-blue-700">Primer Grado</h3></Card><Card onClick={() => handleSectionChange('sec2')} className="p-6 border-l-4 border-l-purple-500"><h3 className="font-bold text-lg text-purple-700">Segundo Grado</h3></Card></div></div>
+                            ) : (
+                                <div className="bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-slate-200 h-full">{activeModuleIndex !== null && <div className="animate-fade-in"><div className="flex justify-between mb-6 pb-4 border-b"><div><span className="text-xs font-bold text-indigo-500 uppercase">Tema Actual</span><h2 className="text-2xl font-bold">{currentModules[activeModuleIndex].title}</h2></div></div>{currentModules[activeModuleIndex].comp}</div>}</div>
+                            )}
+                        </div>
+                        {activeSection !== 'home' && (
+                            <aside className="w-full md:w-64 flex-shrink-0 order-1 md:order-2 animate-fade-in"><div className="sticky top-24 bg-white rounded-xl shadow-sm border overflow-hidden"><div className="bg-slate-50 px-4 py-3 border-b font-bold flex items-center gap-2"><Icons.BookOpen size={18} /> Temario</div><div className="p-2 space-y-1">{currentModules.map((m, i) => <ModuleButton key={m.id} id={m.id} label={m.title} icon={m.icon} isActive={activeModuleIndex === i} onClick={() => setActiveModuleIndex(i)} />)}</div></div></aside>
+                        )}
+                    </div>
+                    <AITutor contextSection={activeSection} contextTopic={activeSection !== 'home' ? currentModules[activeModuleIndex]?.title : 'General'} />
+                    <footer className="py-6 text-center text-slate-400 text-sm mt-auto border-t">Realizado por: Teresa Floriano</footer>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>

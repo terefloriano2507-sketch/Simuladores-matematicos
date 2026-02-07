@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador de Plano Inclinado</title>
+    <!-- 1. Cargar Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 2. Cargar Chart.js (CAMBIO: Versión fija y estable) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <!-- 3. Cargar fuente Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+
+    <style>
+        /* Estilos personalizados para la simulación */
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        
+        /* El "mundo" de la simulación tendrá un fondo degradado */
+        .simulation-world {
+            background: linear-gradient(to bottom, #a5f3fc, #f0f9ff); /* sky-200 a blue-50 */
+            border-bottom: 5px solid #22c55e; /* green-500 (pasto) */
+            position: relative;
+            display: flex;
+            align-items: flex-end; /* Alinea la rampa abajo */
+            overflow: hidden; /* Evita que el carro se salga */
+        }
+
+        /* La rampa */
+        .ramp {
+            width: 95%;
+            height: 12px;
+            background-color: #475569; /* slate-600 */
+            transform-origin: bottom left; /* Pivota desde la esquina inferior izquierda */
+            border-radius: 4px;
+            position: relative;
+        }
+
+        /* El carrito (emoji) */
+        .cart {
+            position: absolute;
+            bottom: 2px; /* Se sienta justo encima de la rampa */
+            left: 0;
+            font-size: 2.5rem; /* Tamaño del emoji */
+            /* CAMBIO: Se voltea horizontalmente (espejo) para que apunte "cuesta arriba" y mantenga las llantas abajo */
+            transform: translateX(0px) scaleX(-1); /* Posición inicial */
+            /* La transición se maneja por JS para que sea un movimiento físico, no una animación CSS */
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-900 flex flex-col min-h-screen items-center justify-center p-4">
+
+    <div class="w-full max-w-4xl bg-white shadow-2xl rounded-2xl overflow-hidden"> <!-- CAMBIO: Reducido el max-w -->
+        <header class="bg-slate-800 text-white p-4 text-center">
+            <h1 class="text-2xl font-bold">Simulador de Movimiento Cuadrático (Plano Inclinado)</h1>
+            <p class="text-slate-300">Basado en s(t) = s₀ + v₀t + (1/2)at²</p>
+        </header>
+
+        <!-- CAMBIO: Layout vuelve a ser de dos columnas en 'lg' -->
+        <main class="flex flex-col lg:flex-row p-4 md:p-6 gap-6">
+
+            <!-- Columna Izquierda: Simulación y Datos -->
+            <div class="w-full lg:w-1/2 flex flex-col gap-6">
+                
+                <!-- Controles -->
+                <div class="bg-slate-50 p-4 rounded-lg shadow-inner border">
+                    <h2 class="text-lg font-semibold mb-3 text-slate-700">Controles de la Simulación</h2>
+                    
+                    <!-- Slider de Ángulo -->
+                    <div class="mb-4">
+                        <label for="angleSlider" class="block text-sm font-medium text-slate-600">
+                            Ángulo de la rampa (θ): <span id="angleValue" class="font-bold text-slate-900">10°</span>
+                        </label>
+                        <input type="range" id="angleSlider" min="5" max="35" value="10" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-sky-600">
+                    </div>
+
+                    <!-- CAMBIO: Slider de Velocidad Inicial -->
+                    <div class="mb-4">
+                        <label for="speedSlider" class="block text-sm font-medium text-slate-600">
+                            Velocidad Inicial (v₀): <span id="speedValue" class="font-bold text-slate-900">0.0 m/s</span>
+                        </label>
+                        <input type="range" id="speedSlider" min="0" max="10" value="0" step="0.1" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-sky-600">
+                    </div>
+
+                    <!-- Botones -->
+                    <div class="flex gap-4">
+                        <button id="startButton" class="w-full bg-sky-600 text-white font-semibold py-2 px-4 rounded-lg shadow-md hover:bg-sky-700 transition duration-300 ease-in-out disabled:opacity-50">
+                            Iniciar Simulación
+                        </button>
+                        <button id="resetButton" class="w-full bg-slate-500 text-white font-semibold py-2 px-4 rounded-lg shadow-md hover:bg-slate-600 transition duration-300 ease-in-out">
+                            Reiniciar
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Visualización de la Simulación -->
+                <div class="simulation-world w-full h-64 md:h-80 rounded-lg shadow-lg border border-slate-300">
+                    <!-- La rampa se transforma con JS -->
+                    <div id="ramp" class="ramp">
+                        <!-- El carrito -->
+                        <!-- CAMBIO: Emoji de lado -->
+                        <div id="cart" class="cart">🏎️</div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Columna Derecha: Gráfica (RE-AGREGADA) -->
+            <!-- CAMBIO: Añadido flex flex-col y gap-6 -->
+            <div class="w-full lg:w-1/2 flex flex-col gap-6">
+                <div class="bg-white p-4 rounded-lg shadow-lg flex-grow border">
+                    <h2 class="text-lg font-semibold mb-3 text-center text-slate-700">Gráfica: Distancia vs. Tiempo (Función Cuadrática)</h2>
+                    <!-- CAMBIO: Altura fija (h-96) para estabilizar el canvas -->
+                    <div class="relative h-96">
+                        <canvas id="physicsChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Datos Físicos (Movido aquí) -->
+                <div class="bg-sky-50 p-4 rounded-lg shadow-inner border border-sky-200">
+                    <h2 class="text-lg font-semibold mb-2 text-sky-800">Ecuación del Movimiento</h2>
+                    <p class="text-sm text-slate-600">Asumiendo s₀ = 0.</p>
+                    
+                    <!-- Ecuación generada -->
+                    <div class="mt-2 text-center bg-white p-3 rounded shadow-sm">
+                        <p id="equationDisplay" class="text-xl font-mono text-slate-800">s(t) = 0.0t + 0.85t²</p>
+                    </div>
+
+                    <!-- Aceleración calculada -->
+                    <div class="mt-2 text-center">
+                         <p id="accelDisplay" class="text-sm font-medium text-slate-700">Aceleración (a = g·sin(θ)): 1.70 m/s²</p>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            
+            // Constantes y Estado
+            // Objeto con los valores de gravedad
+            const gravityValues = {
+                "tierra": 9.81,
+                "luna": 1.62,
+                "marte": 3.71,
+                "pluton": 0.62 // CAMBIO: Venus por Plutón
+            };
+            const maxSimDistance = 30; // CAMBIO: Simulará hasta 30 metros
+            // CAMBIO: Ajustado el tiempo máximo a 6s
+            const maxT = 6.0; 
+            // CAMBIO: Intervalo de ploteo para 10 puntos (6s / 10 = 0.6s)
+            const plotInterval = maxT / 10.0;
+
+            let currentAngle = 10; // Ángulo inicial
+            let currentSpeed = 0.0; // CAMBIO: Velocidad inicial
+            let selectedEnvironment = "tierra"; // Ambiente seleccionado (fijo en "tierra")
+            // Coeficientes para *todas* las gravedades
+            let coefficients = {
+                tierra: 0,
+                luna: 0,
+                marte: 0,
+                pluton: 0 // CAMBIO: venus por pluton
+            };
+            
+            let simulationRunning = false;
+            let startTime = 0;
+            let animationFrameId = null;
+            let lastPlotTime = 0; // CAMBIO: Para controlar el ploteo de puntos
+            
+            // Referencias del DOM
+            const angleSlider = document.getElementById('angleSlider');
+            const angleValue = document.getElementById('angleValue');
+            // CAMBIO: Referencias para el slider de velocidad
+            const speedSlider = document.getElementById('speedSlider');
+            const speedValue = document.getElementById('speedValue');
+
+            const startButton = document.getElementById('startButton');
+            const resetButton = document.getElementById('resetButton');
+            const ramp = document.getElementById('ramp');
+            const cart = document.getElementById('cart');
+            const equationDisplay = document.getElementById('equationDisplay');
+            const accelDisplay = document.getElementById('accelDisplay');
+            const ctx = document.getElementById('physicsChart').getContext('2d');
+
+            // --- Configuración de Chart.js (RE-AGREGADA) ---
+            let chart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    // CAMBIO: datasets para cada ambiente
+                    datasets: [
+                        {
+                            label: 'Tierra',
+                            data: [], // Recibirá objetos {x, y}
+                            borderColor: 'rgb(2, 132, 199)', // sky-600
+                            backgroundColor: 'rgba(2, 132, 199, 0.1)',
+                            borderWidth: 3,
+                            pointRadius: 3, // CAMBIO: Puntos visibles
+                            tension: 0.1 
+                        },
+                        {
+                            label: 'Plutón', // CAMBIO: Label
+                            data: [],
+                            borderColor: 'rgb(139, 92, 246)', // violet-500
+                            backgroundColor: 'rgba(139, 92, 246, 0.1)',
+                            borderWidth: 2,
+                            pointRadius: 3, // CAMBIO: Puntos visibles
+                            tension: 0.1,
+                            hidden: true // CAMBIO: Oculto por defecto
+                        },
+                        {
+                            label: 'Marte',
+                            data: [],
+                            borderColor: 'rgb(239, 68, 68)', // red-500
+                            backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                            borderWidth: 2,
+                            pointRadius: 3, // CAMBIO: Puntos visibles
+                            tension: 0.1,
+                            hidden: true // CAMBIO: Oculto por defecto
+                        },
+                        {
+                            // FIX: Corregido el dataset duplicado de Venus
+                            label: 'Luna', // Era Venus
+                            data: [],
+                            borderColor: 'rgb(100, 116, 139)', // slate-500
+                            backgroundColor: 'rgba(100, 116, 139, 0.1)',
+                            borderWidth: 2,
+                            pointRadius: 3, // CAMBIO: Puntos visibles
+                            tension: 0.1,
+                            hidden: true // CAMBIO: Oculto por defecto
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            type: 'linear', // Eje numérico
+                            title: {
+                                display: true,
+                                text: 'Tiempo (s)',
+                                font: { weight: 'bold' }
+                            },
+                            min: 0, 
+                            max: maxT // Eje X Fijo (ahora 10s)
+                        },
+                        y: {
+                            type: 'linear', // Eje numérico
+                            title: {
+                                display: true,
+                                text: 'Distancia (m)',
+                                font: { weight: 'bold' }
+                            },
+                            min: 0,
+                            max: maxSimDistance // Eje Y Fijo (ahora 30m)
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: true // CAMBIO: Mostrar la leyenda
+                        }
+                    },
+                    animation: {
+                        duration: 0 // Sin animación de Chart.js
+                    }
+                }
+            });
+            
+            // --- Funciones Principales ---
+
+            /**
+             * Actualiza los cálculos físicos y la UI basados en el ángulo.
+             */
+            function updatePhysics() {
+                currentAngle = parseFloat(angleSlider.value);
+                angleValue.textContent = `${currentAngle}°`;
+                
+                // CAMBIO: Leer el nuevo slider de velocidad
+                currentSpeed = parseFloat(speedSlider.value);
+                speedValue.textContent = `${currentSpeed.toFixed(1)} m/s`;
+
+                const selectedG = gravityValues[selectedEnvironment]; // Fijo en "tierra"
+                const angleRad = currentAngle * (Math.PI / 180);
+
+                // 1. Calcular coeficientes para TODOS los ambientes
+                for (const key in gravityValues) {
+                    const g_env = gravityValues[key];
+                    const physicalAcceleration = g_env * Math.sin(angleRad);
+                    coefficients[key] = 0.5 * physicalAcceleration; // (1/2)a
+                }
+
+                // 2. Actualizar la rampa visualmente
+                ramp.style.transform = `rotate(${-currentAngle}deg)`;
+
+                // 3. Actualizar textos en la UI (basado en "tierra")
+                const selectedAccel = selectedG * Math.sin(angleRad);
+                accelDisplay.textContent = `Aceleración (tierra) (a = g·sin(θ)): ${selectedAccel.toFixed(2)} m/s²`;
+                
+                // CAMBIO: Actualizar la ecuación para incluir v₀
+                equationDisplay.textContent = `s(t) = ${currentSpeed.toFixed(1)}t + ${coefficients[selectedEnvironment].toFixed(2)}t²`;
+            }
+
+            /**
+             * Inicia el bucle de la simulación.
+             */
+            function startSimulation() {
+                if (simulationRunning) return;
+                
+                resetSimulationState(); // Limpia la simulación anterior pero mantiene los settings
+                simulationRunning = true;
+                startTime = performance.now();
+                
+                // CAMBIO: Añadir manualmente el punto (t=0) al inicio
+                const t_start = 0;
+                chart.data.datasets[0].data.push({ x: t_start, y: (currentSpeed * t_start) + (coefficients.tierra * t_start * t_start) });
+                chart.data.datasets[1].data.push({ x: t_start, y: (currentSpeed * t_start) + (coefficients.pluton * t_start * t_start) });
+                chart.data.datasets[2].data.push({ x: t_start, y: (currentSpeed * t_start) + (coefficients.marte * t_start * t_start) });
+                chart.data.datasets[3].data.push({ x: t_start, y: (currentSpeed * t_start) + (coefficients.luna * t_start * t_start) });
+                chart.update('none'); // Dibujar el punto inicial
+
+                // Desactivar controles
+                startButton.disabled = true;
+                angleSlider.disabled = true;
+                speedSlider.disabled = true; // CAMBIO: Desactivar slider de velocidad
+                startButton.textContent = "Simulando...";
+
+                // Iniciar bucle
+                animationFrameId = requestAnimationFrame(animationLoop);
+            }
+
+            /**
+             * El bucle principal de animación y física.
+             */
+            function animationLoop(timestamp) {
+                if (!simulationRunning) return;
+
+                // 1. Calcular tiempo transcurrido
+                const elapsedTime = (timestamp - startTime) / 1000; // en segundos
+
+                // CAMBIO: Mover la comprobación de tiempo MÁXIMO al inicio
+                // Parar si se excede el tiempo max
+                if (elapsedTime > maxT) {
+                    stopSimulation();
+                    return;
+                }
+
+                // 2. Calcular distancia para el CARRO (solo el seleccionado)
+                // CAMBIO: Usar la ecuación cuadrática completa
+                const distance = (currentSpeed * elapsedTime) + (coefficients[selectedEnvironment] * elapsedTime * elapsedTime);
+
+                // 3. Actualizar posición visual del carro
+                // ... (código de mapeo de píxeles sin cambios)
+                const rampWidthPx = ramp.offsetWidth - cart.offsetWidth; // Ancho útil
+                const maxSimDistancePx = rampWidthPx;
+                const distancePx = (distance / maxSimDistance) * maxSimDistancePx;
+                
+                /* CAMBIO: Se mantiene el volteo horizontal (scaleX) al mover */
+                cart.style.transform = `translateX(${distancePx}px) scaleX(-1)`;
+
+                // 4. Actualizar TODAS las gráficas (en intervalos)
+                // CAMBIO: Plotear solo en el intervalo definido (2.0s)
+                if (elapsedTime >= lastPlotTime + plotInterval) { 
+                    lastPlotTime += plotInterval; // Avanza el reloj de ploteo
+                    const t_plot = lastPlotTime; // Usar el tiempo exacto del intervalo
+
+                    // CAMBIO: Usar t_plot en lugar de elapsedTime para precisión
+                    chart.data.datasets[0].data.push({ x: t_plot, y: (currentSpeed * t_plot) + (coefficients.tierra * t_plot * t_plot) });
+                    chart.data.datasets[1].data.push({ x: t_plot, y: (currentSpeed * t_plot) + (coefficients.pluton * t_plot * t_plot) }); // FIX: era luna
+                    chart.data.datasets[2].data.push({ x: t_plot, y: (currentSpeed * t_plot) + (coefficients.marte * t_plot * t_plot) });
+                    chart.data.datasets[3].data.push({ x: t_plot, y: (currentSpeed * t_plot) + (coefficients.luna * t_plot * t_plot) }); // FIX: era pluton
+                    
+                    chart.update('none'); // Actualiza sin animar
+                }
+                
+                // 5. Comprobar condición de parada (basada en el carro seleccionado)
+                if (distance >= maxSimDistance) {
+                    stopSimulation();
+                } else {
+                    // Continuar bucle
+                    animationFrameId = requestAnimationFrame(animationLoop);
+                }
+            }
+
+            /**
+             * Detiene la simulación.
+             */
+            function stopSimulation() {
+                simulationRunning = false;
+                cancelAnimationFrame(animationFrameId);
+                
+                // Reactivar controles
+                startButton.disabled = false;
+                angleSlider.disabled = false;
+                speedSlider.disabled = false; // CAMBIO: Reactivar slider de velocidad
+                startButton.textContent = "Iniciar Simulación";
+            }
+            
+            /**
+             * Resetea el estado de la simulación (gráfica y carro)
+             */
+            function resetSimulationState() {
+                // Detener cualquier simulación en curso
+                stopSimulation();
+
+                // Resetear carro
+                /* CAMBIO: Se mantiene el volteo horizontal (scaleX) al resetear */
+                cart.style.transform = 'translateX(0px) scaleX(-1)';
+
+                // CAMBIO: Resetear el tiempo del ploteo
+                lastPlotTime = 0;
+
+                // Resetear datos de la gráfica (RE-AGREGADO)
+                // CAMBIO: Limpiar los 4 datasets
+                chart.data.datasets.forEach(dataset => {
+                    dataset.data = [];
+                });
+                chart.update();
+            }
+
+            /**
+             * Resetea todo, incluyendo el ángulo.
+             */
+            function fullReset() {
+                resetSimulationState();
+                angleSlider.value = 10; // Resetea al valor inicial
+                speedSlider.value = 0; // CAMBIO: Resetear slider de velocidad
+                updatePhysics();
+            }
+
+            // --- Event Listeners ---
+            // CAMBIO: Ambos sliders actualizan la física
+            angleSlider.addEventListener('input', () => {
+                updatePhysics();
+                resetSimulationState(); // Resetea el carro y la gráfica
+            });
+            
+            speedSlider.addEventListener('input', () => {
+                updatePhysics();
+                resetSimulationState(); // Resetea el carro y la gráfica
+            });
+
+            startButton.addEventListener('click', startSimulation);
+            resetButton.addEventListener('click', fullReset);
+
+            // --- Inicialización ---
+            updatePhysics(); // Llama una vez al inicio para configurar todo
+        });
+    </script>
+</body>
+</html>
+
+
+

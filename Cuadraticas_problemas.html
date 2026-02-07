@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Práctica: Funciones Cuadráticas</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- React & ReactDOM (Versiones específicas y estables) -->
+    <script crossorigin src="https://unpkg.com/react@18.2.0/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
+    
+    <!-- Prop-types -->
+    <script src="https://unpkg.com/prop-types@15.8.1/prop-types.min.js"></script>
+    
+    <!-- Recharts -->
+    <script src="https://unpkg.com/recharts@2.12.2/umd/Recharts.js"></script>
+    
+    <!-- Babel -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .animate-fadeIn { animation: fadeIn 0.3s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: translateY(0); } }
+        
+        /* Estilos para la fracción matemática */
+        .fraction { display: inline-block; text-align: center; vertical-align: middle; margin: 0 0.2em; }
+        .fraction > span { display: block; padding: 0.1em; }
+        .fraction span.numerator { border-bottom: 2px solid currentColor; }
+        .fraction span.denominator { font-weight: 600; }
+        
+        /* Estilo para bloques de código matemático */
+        .math-block {
+            background-color: #f8fafc;
+            border-left: 4px solid #3b82f6;
+            padding: 12px;
+            margin: 8px 0;
+            font-family: 'Courier New', monospace;
+            font-size: 0.95em;
+            color: #1e293b;
+            border-radius: 0 4px 4px 0;
+        }
+        .highlight { font-weight: bold; color: #2563eb; }
+    </style>
+</head>
+<body class="bg-slate-50 text-gray-800">
+
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useMemo, useEffect } = React;
+        const { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceDot, ReferenceLine } = Recharts;
+
+        // --- ICONOS ---
+        const Icons = {
+            Calculator: ({className}) => <svg className={className} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/></svg>,
+            Car: ({className}) => <svg className={className} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>,
+            Activity: ({className}) => <svg className={className} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>,
+            DollarSign: ({className}) => <svg className={className} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" x2="12" y1="2" y2="22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>,
+            CloudRain: ({className}) => <svg className={className} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M16 14v6"/><path d="M8 14v6"/><path d="M12 16v6"/></svg>,
+            HelpCircle: ({className}) => <svg className={className} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>,
+            Zap: ({className}) => <svg className={className} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>,
+            Ship: ({className}) => <svg className={className} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 21c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1 .6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M19.38 20A11.6 11.6 0 0 0 21 14l-9-4-9 4c0 2.9.9 5.8 2.38 8"/><path d="M12 10V4"/><path d="M8 8v2"/><path d="M16 8v2"/></svg>,
+            ChevronRight: ({size}) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6"/></svg>,
+            RotateCcw: ({size}) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>,
+            CheckCircle: ({size}) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>,
+            Math: ({className}) => <svg className={className} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19h16"/><path d="M4 15h16"/><path d="M4 11h16"/><path d="M4 7h16"/><path d="M8 3v18"/><path d="M12 3v18"/><path d="M16 3v18"/></svg>
+        };
+
+        // --- DATOS ---
+        const problems = [
+            {
+                id: 1,
+                title: "1. Accidentes de Tránsito",
+                icon: <Icons.Car className="w-6 h-6" />,
+                color: "text-red-500",
+                description: "El número promedio de accidentes (A) en función de la edad (x). Datos: (18, 453.05) y (80, 676.25).",
+                data: {
+                    vertex: { x: 45, y: 122 },
+                    point: { x: 80, y: 676.25 },
+                    xLabel: "Edad (años)",
+                    yLabel: "Accidentes",
+                    domain: [15, 85]
+                },
+                steps: [
+                    { 
+                        title: "Paso 1: Identificar el Vértice", 
+                        content: (
+                            <div>
+                                <p>La gráfica muestra una parábola que abre hacia arriba. El punto más bajo (mínimo) es el vértice.</p>
+                                <p>Observando la gráfica y los datos del problema, el vértice <strong>V(h, k)</strong> se ubica en:</p>
+                                <div className="math-block">V = (45, 122)</div>
+                                <p>Esto responde directamente el <strong>Inciso d</strong>: La cantidad mínima de accidentes (122) ocurre a los <strong>45 años</strong>.</p>
+                            </div>
+                        ) 
+                    },
+                    { 
+                        title: "Paso 2: Modelar la Función", 
+                        content: (
+                            <div>
+                                <p>Usamos la Forma Canónica (Vértice): <strong>A(x) = a(x - h)² + k</strong></p>
+                                <p>1. Sustituimos el vértice V(45, 122):</p>
+                                <div className="math-block">A(x) = a(x - 45)² + 122</div>
+                                <p>2. Para encontrar 'a', usamos el punto P(80, 676.25). Sustituimos x=80 y A(x)=676.25:</p>
+                                <div className="math-block">
+                                    676.25 = a(80 - 45)² + 122<br/>
+                                    676.25 - 122 = a(35)²  ← (Restamos 122)<br/>
+                                    554.25 = a(1225)       ← (35 al cuadrado es 1225)<br/>
+                                    a = 554.25 / 1225<br/>
+                                    <span className="highlight">a ≈ 0.4524</span>
+                                </div>
+                                <p><strong>Modelo Final:</strong> A(x) = 0.4524(x - 45)² + 122</p>
+                            </div>
+                        ) 
+                    },
+                    { 
+                        title: "Paso 3: Predicciones (Sustitución)", 
+                        content: (
+                            <div className="space-y-4">
+                                <div>
+                                    <p><strong>Para 20 años:</strong></p>
+                                    <div className="math-block">
+                                        A(20) = 0.4524(20 - 45)² + 122<br/>
+                                        A(20) = 0.4524(-25)² + 122<br/>
+                                        A(20) = 0.4524(625) + 122<br/>
+                                        A(20) = 282.75 + 122 ≈ <span className="highlight">405 accidentes</span>
+                                    </div>
+                                </div>
+                                <div>
+                                    <p><strong>Para 60 años:</strong></p>
+                                    <div className="math-block">
+                                        A(60) = 0.4524(60 - 45)² + 122<br/>
+                                        A(60) = 0.4524(15)² + 122<br/>
+                                        A(60) = 0.4524(225) + 122<br/>
+                                        A(60) = 101.79 + 122 ≈ <span className="highlight">224 accidentes</span>
+                                    </div>
+                                </div>
+                            </div>
+                        ) 
+                    },
+                    { 
+                        title: "Paso 4: Análisis Inverso", 
+                        content: (
+                            <div>
+                                <p>Pregunta: <strong>A(x) = 122, ¿x = ?</strong></p>
+                                <p>Observamos nuestra ecuación:</p>
+                                <div className="math-block">122 = 0.4524(x - 45)² + 122</div>
+                                <p>Si restamos 122 a ambos lados, nos queda que el término cuadrático debe ser 0.</p>
+                                <p>Esto ocurre exactamente en el vértice. Por lo tanto, la edad es <strong>45 años</strong>.</p>
+                            </div>
+                        ) 
+                    }
+                ]
+            },
+            {
+                id: 2,
+                title: "2. Tiro de Basquetbol",
+                icon: <Icons.Activity className="w-6 h-6" />,
+                color: "text-orange-500",
+                description: "Trayectoria de una pelota. Altura máxima de 2.5m a los 0.4s.",
+                data: { vertex: { x: 0.4, y: 2.5 }, point: { x: 0.8, y: 1.7 }, xLabel: "Tiempo (s)", yLabel: "Altura (m)", domain: [0, 1.2] },
+                steps: [
+                    { 
+                        title: "Paso 1: Encontrar la Ecuación", 
+                        content: (
+                            <div>
+                                <p>Tenemos Vértice V(0.4, 2.5) y Punto P(0.8, 1.7).</p>
+                                <p>Sustituimos en y = a(t - h)² + k:</p>
+                                <div className="math-block">
+                                    1.7 = a(0.8 - 0.4)² + 2.5<br/>
+                                    1.7 - 2.5 = a(0.4)²<br/>
+                                    -0.8 = a(0.16)<br/>
+                                    a = -0.8 / 0.16<br/>
+                                    <span className="highlight">a = -5</span>
+                                </div>
+                                <p><strong>Forma Canónica:</strong> y = -5(t - 0.4)² + 2.5</p>
+                                <p>Para la <strong>Forma Polinómica</strong>, desarrollamos el cuadrado:</p>
+                                <div className="math-block">
+                                    y = -5(t² - 0.8t + 0.16) + 2.5<br/>
+                                    y = -5t² + 4t - 0.8 + 2.5<br/>
+                                    <span className="highlight">y = -5t² + 4t + 1.7</span>
+                                </div>
+                            </div>
+                        ) 
+                    },
+                    { 
+                        title: "Paso 2: ¿Cuándo toca el piso?", 
+                        content: (
+                            <div>
+                                <p>Tocar el piso significa altura <strong>y = 0</strong>.</p>
+                                <p>Usamos la fórmula general en: -5t² + 4t + 1.7 = 0</p>
+                                <p>Donde a=-5, b=4, c=1.7</p>
+                                <div className="math-block">
+                                    t = (-4 ± √(4² - 4(-5)(1.7))) / 2(-5)<br/>
+                                    t = (-4 ± √(16 - (-34))) / -10<br/>
+                                    t = (-4 ± √(50)) / -10<br/>
+                                    t = (-4 ± 7.07) / -10
+                                </div>
+                                <p>Opción 1: (-4 + 7.07)/-10 = -0.3 (Tiempo negativo, se descarta)</p>
+                                <p>Opción 2: (-4 - 7.07)/-10 = -11.07 / -10 = <span className="highlight">1.11 seg</span></p>
+                            </div>
+                        ) 
+                    },
+                    { 
+                        title: "Paso 3: Alturas Específicas", 
+                        content: (
+                            <ul className="list-disc pl-5 space-y-2">
+                                <li><strong>Altura máxima:</strong> Es la coordenada 'y' del vértice: <span className="highlight">2.5 metros</span>.</li>
+                                <li><strong>Altura al inicio (t=0):</strong> Sustituimos t=0 en la polinómica: y = -5(0) + 4(0) + 1.7 = <span className="highlight">1.7 metros</span>.</li>
+                                <li><strong>A los 0.3 segundos:</strong><br/>y = -5(0.3)² + 4(0.3) + 1.7<br/>y = -5(0.09) + 1.2 + 1.7<br/>y = -0.45 + 2.9 = <span className="highlight">2.45 metros</span>.</li>
+                            </ul>
+                        ) 
+                    }
+                ]
+            },
+            {
+                id: 3,
+                title: "3. Utilidad de la Compañía",
+                icon: <Icons.DollarSign className="w-6 h-6" />,
+                color: "text-green-600",
+                description: "Utilidad diaria en miles de pesos al producir x artículos.",
+                data: { vertex: { x: 500, y: 250000 }, point: { x: 800, y: 160000 }, xLabel: "Artículos", yLabel: "Utilidad ($)", domain: [0, 1000] },
+                steps: [
+                    { 
+                        title: "Paso 1: Ecuación y Máximos", 
+                        content: (
+                            <div>
+                                <p>Vértice V(500, 250000). Punto P(800, 160000).</p>
+                                <div className="math-block">
+                                    160000 = a(800 - 500)² + 250000<br/>
+                                    160000 - 250000 = a(300)²<br/>
+                                    -90000 = a(90000)<br/>
+                                    a = -90000 / 90000<br/>
+                                    <span className="highlight">a = -1</span>
+                                </div>
+                                <p>Ecuación: <strong>U(x) = -(x - 500)² + 250,000</strong></p>
+                                <p>La <strong>Utilidad Máxima</strong> es el valor 'k' del vértice: $250,000 (ocurre al producir 500 artículos).</p>
+                            </div>
+                        ) 
+                    },
+                    { 
+                        title: "Paso 2: Análisis de Utilidad", 
+                        content: (
+                            <div>
+                                <p><strong>¿Cuándo la utilidad es cero?</strong></p>
+                                <div className="math-block">
+                                    -(x - 500)² + 250000 = 0<br/>
+                                    (x - 500)² = 250000<br/>
+                                    x - 500 = ±√250000<br/>
+                                    x - 500 = ±500
+                                </div>
+                                <p>x₁ = 500 - 500 = <strong>0 artículos</strong></p>
+                                <p>x₂ = 500 + 500 = <strong>1000 artículos</strong></p>
+                            </div>
+                        ) 
+                    },
+                    { 
+                        title: "Paso 3: Cálculo Específico (101,004 pesos)", 
+                        content: (
+                            <div>
+                                <p>Igualamos la ecuación a 101,004:</p>
+                                <div className="math-block">
+                                    -(x - 500)² + 250000 = 101004<br/>
+                                    -(x - 500)² = 101004 - 250000<br/>
+                                    -(x - 500)² = -148996<br/>
+                                    (x - 500)² = 148996<br/>
+                                    x - 500 = ±386
+                                </div>
+                                <p>x₁ = 500 - 386 = <span className="highlight">114 artículos</span></p>
+                                <p>x₂ = 500 + 386 = <span className="highlight">886 artículos</span></p>
+                            </div>
+                        ) 
+                    }
+                ]
+            },
+            {
+                id: 4,
+                title: "4. El Clavadista",
+                icon: <Icons.CloudRain className="w-6 h-6" />,
+                color: "text-blue-500",
+                description: "Salto desde La Quebrada. y = -x² + 2x + 27",
+                data: { vertex: { x: 1, y: 28 }, equation: { a: -1, b: 2, c: 27 }, xLabel: "Distancia (m)", yLabel: "Altura (m)", domain: [0, 7] },
+                steps: [
+                    { 
+                        title: "Paso 1: Altura Máxima (Vértice)", 
+                        content: (
+                            <div>
+                                <p>La ecuación está en forma polinómica: y = -x² + 2x + 27</p>
+                                <p>La coordenada x del vértice es x = -b / 2a:</p>
+                                <div className="math-block">x = -2 / 2(-1) = -2 / -2 = 1 metro</div>
+                                <p>La altura máxima (y) se encuentra sustituyendo x=1:</p>
+                                <div className="math-block">
+                                    y(1) = -(1)² + 2(1) + 27<br/>
+                                    y(1) = -1 + 2 + 27<br/>
+                                    <span className="highlight">y = 28 metros</span>
+                                </div>
+                            </div>
+                        ) 
+                    },
+                    { 
+                        title: "Paso 2: Entrada al agua", 
+                        content: (
+                            <div>
+                                <p>Entrar al agua significa altura <strong>y = 0</strong>.</p>
+                                <p>Resolvemos: -x² + 2x + 27 = 0</p>
+                                <div className="math-block">
+                                    x = (-2 ± √(2² - 4(-1)(27))) / 2(-1)<br/>
+                                    x = (-2 ± √(4 - (-108))) / -2<br/>
+                                    x = (-2 ± √(112)) / -2<br/>
+                                    x ≈ (-2 ± 10.58) / -2
+                                </div>
+                                <p>Distancia negativa: (-2 + 10.58)/-2 (Descartado)</p>
+                                <p>Distancia positiva: (-2 - 10.58)/-2 = -12.58 / -2 ≈ <span className="highlight">6.29 metros</span> del borde.</p>
+                            </div>
+                        ) 
+                    }
+                ]
+            },
+            {
+                id: 5,
+                title: "5. Salto de la Rana",
+                icon: <Icons.HelpCircle className="w-6 h-6" />,
+                color: "text-green-400",
+                description: "Longitud del salto 9 pies, altura máxima 3 pies.",
+                data: { vertex: { x: 4.5, y: 3 }, point: { x: 9, y: 0 }, xLabel: "Distancia (pies)", yLabel: "Altura (pies)", domain: [0, 9] },
+                steps: [
+                    { 
+                        title: "Paso 1: Diagrama y Ecuación", 
+                        content: (
+                            <div>
+                                <p>Si salta 9 pies desde el origen, cae en x=9. El vértice está a la mitad: x=4.5.</p>
+                                <p>Vértice V(4.5, 3). Punto P(0,0) (origen).</p>
+                                <div className="math-block">
+                                    0 = a(0 - 4.5)² + 3<br/>
+                                    -3 = a(-4.5)²<br/>
+                                    -3 = a(20.25)<br/>
+                                    a = -3 / 20.25<br/>
+                                    <span className="highlight">a ≈ -0.148</span>
+                                </div>
+                                <p>Ecuación: y = -0.148(x - 4.5)² + 3</p>
+                            </div>
+                        ) 
+                    },
+                    { 
+                        title: "Paso 2: Altura a 7.5 pies", 
+                        content: (
+                            <div>
+                                <p>Sustituimos x = 7.5 en la ecuación:</p>
+                                <div className="math-block">
+                                    y = -0.148(7.5 - 4.5)² + 3<br/>
+                                    y = -0.148(3)² + 3<br/>
+                                    y = -0.148(9) + 3<br/>
+                                    y = -1.332 + 3<br/>
+                                    <span className="highlight">y ≈ 1.67 pies</span>
+                                </div>
+                            </div>
+                        ) 
+                    }
+                ]
+            },
+            {
+                id: 6,
+                title: "6. Fuegos Artificiales",
+                icon: <Icons.Zap className="w-6 h-6" />,
+                color: "text-purple-500",
+                description: "Función dada: f(t) = -t² + 28t - 76.",
+                data: { equation: { a: -1, b: 28, c: -76 }, vertex: { x: 14, y: 120 }, xLabel: "Tiempo (s)", yLabel: "Altura (m)", domain: [2, 26] },
+                steps: [
+                    { 
+                        title: "Paso 1: Tiempo de Máxima Altura", 
+                        content: (
+                            <div>
+                                <p>La función es f(t) = -t² + 28t - 76. (a=-1, b=28)</p>
+                                <p>El tiempo del máximo es el vértice (eje de simetría):</p>
+                                <div className="math-block">
+                                    t = -b / 2a<br/>
+                                    t = -28 / 2(-1)<br/>
+                                    t = -28 / -2<br/>
+                                    <span className="highlight">t = 14 segundos</span>
+                                </div>
+                            </div>
+                        ) 
+                    },
+                    { 
+                        title: "Paso 2: Altura Máxima", 
+                        content: (
+                            <div>
+                                <p>Sustituimos t = 14 en la función:</p>
+                                <div className="math-block">
+                                    f(14) = -(14)² + 28(14) - 76<br/>
+                                    f(14) = -196 + 392 - 76<br/>
+                                    f(14) = 196 - 76<br/>
+                                    <span className="highlight">Altura = 120 metros</span>
+                                </div>
+                                <p>Los fuegos artificiales explotan aquí y el resto comienza a caer después de los 14 segundos.</p>
+                            </div>
+                        ) 
+                    },
+                    { 
+                        title: "Paso 3: Altura a los 5 segundos", 
+                        content: (
+                            <div className="math-block">
+                                f(5) = -(5)² + 28(5) - 76<br/>
+                                f(5) = -25 + 140 - 76<br/>
+                                f(5) = 115 - 76<br/>
+                                <span className="highlight">Altura = 39 metros</span>
+                            </div>
+                        ) 
+                    }
+                ]
+            },
+            {
+                id: 7,
+                title: "7. Bengala de Emergencia",
+                icon: <Icons.Ship className="w-6 h-6" />,
+                color: "text-red-600",
+                description: "Vértice (3.5, 196). Punto de caída (7, 0).",
+                data: { vertex: { x: 3.5, y: 196 }, point: { x: 7, y: 0 }, xLabel: "Tiempo (s)", yLabel: "Altura (pies)", domain: [0, 7.5] },
+                steps: [
+                    { 
+                        title: "Paso 1: Modelar la Función", 
+                        content: (
+                            <div>
+                                <p>Vértice V(3.5, 196) y Punto P(7, 0).</p>
+                                <div className="math-block">
+                                    0 = a(7 - 3.5)² + 196<br/>
+                                    0 - 196 = a(3.5)²<br/>
+                                    -196 = a(12.25)<br/>
+                                    a = -196 / 12.25<br/>
+                                    <span className="highlight">a = -16</span>
+                                </div>
+                                <p>Forma Vértice: h(t) = -16(t - 3.5)² + 196</p>
+                            </div>
+                        ) 
+                    },
+                    { 
+                        title: "Paso 2: Forma General", 
+                        content: (
+                            <div>
+                                <p>Expandimos el binomio al cuadrado:</p>
+                                <div className="math-block">
+                                    h(t) = -16(t² - 7t + 12.25) + 196<br/>
+                                    h(t) = -16t² + (-16)(-7t) + (-16)(12.25) + 196<br/>
+                                    h(t) = -16t² + 112t - 196 + 196<br/>
+                                    <span className="highlight">h(t) = -16t² + 112t</span>
+                                </div>
+                            </div>
+                        ) 
+                    },
+                    { 
+                        title: "Paso 3: Calcular Alturas (150 pies)", 
+                        content: (
+                            <div>
+                                <p>Igualamos la ecuación a 150:</p>
+                                <div className="math-block">
+                                    -16t² + 112t = 150<br/>
+                                    -16t² + 112t - 150 = 0
+                                </div>
+                                <p>Usando fórmula general:</p>
+                                <div className="math-block">
+                                    t = (-112 ± √(112² - 4(-16)(-150))) / 2(-16)<br/>
+                                    t = (-112 ± √(12544 - 9600)) / -32<br/>
+                                    t = (-112 ± √2944) / -32<br/>
+                                    t = (-112 ± 54.26) / -32
+                                </div>
+                                <p>t₁ ≈ 1.8 segundos (subiendo)</p>
+                                <p>t₂ ≈ 5.2 segundos (bajando)</p>
+                            </div>
+                        ) 
+                    }
+                ]
+            }
+        ];
+
+        // --- COMPONENTES AUXILIARES ---
+
+        const SolutionStep = ({ step, index, isRevealed, onReveal }) => (
+            <div className={`mb-4 border rounded-lg overflow-hidden transition-all ${isRevealed ? 'border-blue-300 shadow-md' : 'border-gray-200'}`}>
+                <button 
+                    onClick={onReveal}
+                    className={`w-full flex items-center justify-between p-4 text-left font-medium ${isRevealed ? 'bg-blue-50 text-blue-800' : 'bg-white text-gray-600 hover:bg-gray-50'}`}
+                >
+                    <div className="flex items-center gap-3">
+                        <div className={`w-8 h-8 flex items-center justify-center rounded-full text-sm ${isRevealed ? 'bg-blue-200 text-blue-800' : 'bg-gray-200 text-gray-500'}`}>
+                            {index + 1}
+                        </div>
+                        <span>{step.title}</span>
+                    </div>
+                    {isRevealed ? <Icons.RotateCcw size={18} /> : <Icons.ChevronRight size={18} />}
+                </button>
+                {isRevealed && <div className="p-4 bg-white border-t border-blue-100 text-gray-700 leading-relaxed animate-fadeIn">{step.content}</div>}
+            </div>
+        );
+
+        const FunctionGraph = ({ problem }) => {
+            const dataPoints = useMemo(() => {
+                const points = [];
+                const { domain, vertex, point, equation } = problem.data;
+                const [min, max] = domain;
+                const steps = 40; 
+                const stepSize = (max - min) / steps;
+                let a, h, k;
+                if (equation) {
+                    a = equation.a;
+                    h = -equation.b / (2 * equation.a);
+                    k = a * h * h + equation.b * h + equation.c;
+                } else {
+                    h = vertex.x;
+                    k = vertex.y;
+                    a = (point.y - vertex.y) / Math.pow(point.x - vertex.x, 2);
+                }
+                for (let i = 0; i <= steps; i++) {
+                    const x = min + i * stepSize;
+                    const y = a * Math.pow(x - h, 2) + k;
+                    points.push({ x: parseFloat(x.toFixed(2)), y: parseFloat(y.toFixed(2)) });
+                }
+                points.push({ x: h, y: k, isVertex: true });
+                return points.sort((a,b) => a.x - b.x);
+            }, [problem]);
+
+            return (
+                <div className="h-64 w-full bg-white rounded-lg border border-gray-200 p-2 mt-4">
+                    <ResponsiveContainer width="100%" height="100%">
+                        <LineChart data={dataPoints} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+                            <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                            <XAxis dataKey="x" type="number" domain={['auto', 'auto']} tick={{fontSize: 12}} label={{ value: problem.data.xLabel, position: 'insideBottom', offset: -5, fontSize: 12 }} />
+                            <YAxis dataKey="y" domain={['auto', 'auto']} tick={{fontSize: 12}} width={40} />
+                            <Tooltip contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)' }} labelFormatter={(label) => `${problem.data.xLabel}: ${label}`} />
+                            <ReferenceLine y={0} stroke="#9ca3af" />
+                            <Line type="monotone" dataKey="y" stroke="#2563eb" strokeWidth={3} dot={false} activeDot={{ r: 6 }} />
+                            <ReferenceDot x={problem.data.vertex.x} y={problem.data.vertex.y} r={5} fill="#ef4444" stroke="none" />
+                        </LineChart>
+                    </ResponsiveContainer>
+                    <div className="text-center text-xs text-gray-400 mt-2">
+                        <span className="inline-block w-2 h-2 rounded-full bg-red-500 mr-1"></span> Vértice
+                        <span className="inline-block w-2 h-2 rounded-full bg-blue-600 ml-3 mr-1"></span> Trayectoria
+                    </div>
+                </div>
+            );
+        };
+
+        // --- COMPONENTE CALCULADORA (NUEVO) ---
+        const GeneralFormulaCalculator = () => {
+            const [a, setA] = useState(1);
+            const [b, setB] = useState(-5);
+            const [c, setC] = useState(6);
+            
+            const calculation = useMemo(() => {
+                const discriminant = (b * b) - (4 * a * c);
+                const sqrtD = Math.sqrt(Math.abs(discriminant));
+                const x1 = (-b + sqrtD) / (2 * a);
+                const x2 = (-b - sqrtD) / (2 * a);
+                
+                return { discriminant, sqrtD, x1, x2 };
+            }, [a, b, c]);
+
+            return (
+                <div className="space-y-6">
+                    <div className="bg-blue-50 p-6 rounded-xl border border-blue-100">
+                        <h3 className="font-bold text-lg mb-4 text-blue-900 flex items-center gap-2">
+                            <Icons.Calculator className="w-5 h-5"/> Introducir Valores
+                        </h3>
+                        <div className="grid grid-cols-3 gap-4">
+                            <div>
+                                <label className="block text-sm font-bold text-gray-700 mb-1">Valor de a</label>
+                                <input type="number" value={a} onChange={(e) => setA(Number(e.target.value))} className="w-full p-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-bold text-gray-700 mb-1">Valor de b</label>
+                                <input type="number" value={b} onChange={(e) => setB(Number(e.target.value))} className="w-full p-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-bold text-gray-700 mb-1">Valor de c</label>
+                                <input type="number" value={c} onChange={(e) => setC(Number(e.target.value))} className="w-full p-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
+                            </div>
+                        </div>
+                        <div className="mt-4 text-center font-mono text-lg text-slate-600 bg-white py-2 rounded border border-slate-200">
+                            {a}x² {b >= 0 ? '+' : ''}{b}x {c >= 0 ? '+' : ''}{c} = 0
+                        </div>
+                    </div>
+
+                    <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
+                        <h3 className="font-bold text-lg mb-4 text-gray-800">Procedimiento Paso a Paso</h3>
+                        
+                        {/* Paso 1: Fórmula */}
+                        <div className="mb-6">
+                            <h4 className="font-semibold text-blue-600 mb-2">1. Fórmula General</h4>
+                            <div className="text-xl font-math text-center p-4 bg-slate-50 rounded">
+                                x = <div className="fraction">
+                                    <span className="numerator">-b ± √<span className="border-t border-gray-600">b² - 4ac</span></span>
+                                    <span className="denominator">2a</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Paso 2: Sustitución */}
+                        <div className="mb-6">
+                            <h4 className="font-semibold text-blue-600 mb-2">2. Sustitución de Valores</h4>
+                            <div className="text-lg text-center p-4 bg-slate-50 rounded">
+                                x = <div className="fraction">
+                                    <span className="numerator">-({b}) ± √<span className="border-t border-gray-600">({b})² - 4({a})({c})</span></span>
+                                    <span className="denominator">2({a})</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Paso 3: Operaciones dentro de la raíz */}
+                        <div className="mb-6">
+                            <h4 className="font-semibold text-blue-600 mb-2">3. Resolver Discriminante</h4>
+                            <div className="text-center p-2">
+                                <p>Discriminante (Δ) = ({b})² - 4({a})({c})</p>
+                                <p>Δ = {b*b} - ({4*a*c})</p>
+                                <p className={`font-bold ${calculation.discriminant < 0 ? 'text-red-500' : 'text-green-600'}`}>
+                                    Δ = {calculation.discriminant}
+                                </p>
+                                {calculation.discriminant < 0 && <p className="text-xs text-red-500 mt-1">(La raíz es negativa, solución imaginaria)</p>}
+                            </div>
+                        </div>
+
+                        {/* Paso 4: Resultado Final */}
+                        <div className="bg-green-50 p-4 rounded-lg border border-green-200 text-center">
+                            <h4 className="font-bold text-green-800 mb-2">Resultados (Raíces)</h4>
+                            {calculation.discriminant >= 0 ? (
+                                <div className="flex justify-center gap-8 text-xl">
+                                    <div>x₁ = <strong>{calculation.x1.toFixed(2)}</strong></div>
+                                    <div>x₂ = <strong>{calculation.x2.toFixed(2)}</strong></div>
+                                </div>
+                            ) : (
+                                <div>
+                                    <p>No hay soluciones reales.</p>
+                                    <p className="text-sm text-gray-500 mt-2">x = ({-b} ± {calculation.sqrtD.toFixed(2)}i) / {2*a}</p>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const App = () => {
+            const [activeProblemId, setActiveProblemId] = useState(1);
+            const [isCalculatorMode, setIsCalculatorMode] = useState(false);
+            const [revealedSteps, setRevealedSteps] = useState([]);
+
+            const activeProblem = problems.find(p => p.id === activeProblemId);
+
+            const toggleStep = (stepIndex) => {
+                if (revealedSteps.includes(stepIndex)) {
+                    setRevealedSteps(revealedSteps.filter(i => i !== stepIndex));
+                } else {
+                    setRevealedSteps([...revealedSteps, stepIndex]);
+                }
+            };
+
+            const handleTabChange = (id) => {
+                setIsCalculatorMode(false);
+                setActiveProblemId(id);
+                setRevealedSteps([]); 
+            };
+
+            const handleCalculatorMode = () => {
+                setIsCalculatorMode(true);
+            };
+
+            return (
+                <div className="min-h-screen bg-slate-50 font-sans text-gray-800 p-4 md:p-8">
+                    <header className="max-w-5xl mx-auto mb-8 text-center">
+                        <h1 className="text-3xl md:text-4xl font-bold text-slate-800 mb-2 flex items-center justify-center gap-3">
+                            <div className="text-blue-600"><Icons.Calculator className="w-8 h-8"/></div>
+                            Práctica: Funciones Cuadráticas
+                        </h1>
+                        <p className="text-gray-500">Resuelve problemas reales modelando parábolas</p>
+                    </header>
+
+                    <main className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6">
+                        
+                        <div className="lg:col-span-3 space-y-4">
+                            <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                                <div className="p-4 bg-slate-100 border-b border-gray-200 font-semibold text-gray-700">Ejercicios</div>
+                                <div className="p-2 space-y-1">
+                                    {problems.map((problem) => (
+                                        <button key={problem.id} onClick={() => handleTabChange(problem.id)}
+                                            className={`w-full flex items-center gap-3 p-3 rounded-lg transition-colors text-sm font-medium ${!isCalculatorMode && activeProblemId === problem.id ? 'bg-blue-50 text-blue-700 shadow-sm ring-1 ring-blue-200' : 'text-gray-600 hover:bg-gray-50'}`}>
+                                            <div className={`${!isCalculatorMode && activeProblemId === problem.id ? 'text-blue-600' : 'text-gray-400'}`}>{problem.icon}</div>
+                                            <span className="truncate">{problem.title}</span>
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                            
+                            {/* BOTÓN NUEVO: CALCULADORA */}
+                            <button onClick={handleCalculatorMode} className={`w-full flex items-center gap-3 p-4 rounded-xl shadow-sm border transition-all font-bold ${isCalculatorMode ? 'bg-indigo-600 text-white border-indigo-700 ring-2 ring-indigo-300' : 'bg-white text-indigo-600 border-indigo-200 hover:bg-indigo-50'}`}>
+                                <Icons.Math className="w-6 h-6" />
+                                🧮 Calculadora Fórmula General
+                            </button>
+
+                            <div className="bg-blue-600 text-white rounded-xl p-4 shadow-lg hidden lg:block">
+                                <h3 className="font-bold flex items-center gap-2 mb-2"><Icons.CheckCircle size={18} /> Tips Rápidos</h3>
+                                <ul className="text-sm space-y-2 opacity-90">
+                                    <li>• <strong>Vértice (h, k):</strong> Punto máximo o mínimo.</li>
+                                    <li>• <strong>Forma Canónica:</strong> y = a(x-h)² + k.</li>
+                                    <li>• <strong>Fórmula General:</strong> Para encontrar raíces (cortes en x).</li>
+                                </ul>
+                            </div>
+                        </div>
+
+                        <div className="lg:col-span-9 space-y-6">
+                            {isCalculatorMode ? (
+                                <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 md:p-8 animate-fadeIn">
+                                    <h2 className="text-2xl font-bold text-gray-800 mb-2">Calculadora de Fórmula General</h2>
+                                    <p className="text-gray-600 mb-6">Esta herramienta resuelve ecuaciones cuadráticas de la forma <strong>ax² + bx + c = 0</strong> mostrando el procedimiento.</p>
+                                    <GeneralFormulaCalculator />
+                                </div>
+                            ) : (
+                                <>
+                                    <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 md:p-8">
+                                        <div className="flex flex-col md:flex-row gap-6 items-start">
+                                            <div className={`p-4 rounded-2xl bg-opacity-10 shrink-0 ${activeProblem.color.replace('text-', 'bg-')}`}>
+                                                {React.cloneElement(activeProblem.icon, { className: `w-12 h-12 ${activeProblem.color}` })}
+                                            </div>
+                                            <div className="flex-1">
+                                                <h2 className="text-2xl font-bold text-gray-800 mb-2">{activeProblem.title}</h2>
+                                                <p className="text-lg text-gray-600 leading-relaxed">{activeProblem.description}</p>
+                                                <div className="flex flex-wrap gap-2 mt-4">
+                                                    {activeProblem.data.vertex && <span className="px-3 py-1 bg-slate-100 text-slate-600 rounded-full text-sm font-mono border border-slate-200">Vértice: ({activeProblem.data.vertex.x}, {activeProblem.data.vertex.y})</span>}
+                                                    {activeProblem.data.equation && <span className="px-3 py-1 bg-slate-100 text-slate-600 rounded-full text-sm font-mono border border-slate-200">y = {activeProblem.data.equation.a}x² + {activeProblem.data.equation.b}x + {activeProblem.data.equation.c}</span>}
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <FunctionGraph problem={activeProblem} />
+                                    </div>
+
+                                    <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6">
+                                        <h3 className="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">
+                                            <Icons.Activity className="text-blue-500 w-5 h-5" /> Resolución Guiada
+                                        </h3>
+                                        <div className="space-y-2">
+                                            {activeProblem.steps.map((step, index) => (
+                                                <SolutionStep key={index} step={step} index={index} isRevealed={revealedSteps.includes(index)} onReveal={() => toggleStep(index)} />
+                                            ))}
+                                        </div>
+                                        {revealedSteps.length < activeProblem.steps.length && <div className="mt-4 text-center"><p className="text-sm text-gray-400 italic animate-pulse">Presiona el siguiente paso para continuar...</p></div>}
+                                    </div>
+                                </>
+                            )}
+                        </div>
+                    </main>
+                    <footer className="mt-12 text-center text-gray-500 text-sm">
+                        <p className="font-semibold text-blue-600">Realizado por: Teresa Floriano</p>
+                    </footer>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>

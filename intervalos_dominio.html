@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Intervalos y Dominio - Ingeniería</title>
+    
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- Babel -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;900&family=JetBrains+Mono:wght@400;700&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap');
+        
+        body { font-family: 'Inter', sans-serif; background-color: #f0f4f8; }
+        .math-font { font-family: 'Libre Baskerville', serif; font-style: italic; }
+        .code-font { font-family: 'JetBrains Mono', monospace; }
+        
+        /* Animaciones */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-in {
+            animation: fadeIn 0.5s ease-out forwards;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState } = React;
+
+        // --- ICONOS INTEGRADOS (Evita errores de importación externa) ---
+        const IconBase = ({ children, size = 24, className = "", ...props }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
+                {children}
+            </svg>
+        );
+
+        const Icons = {
+            CheckCircle: (p) => <IconBase {...p}><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></IconBase>,
+            XCircle: (p) => <IconBase {...p}><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></IconBase>,
+            ArrowRight: (p) => <IconBase {...p}><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></IconBase>,
+            Info: (p) => <IconBase {...p}><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></IconBase>,
+            Eye: (p) => <IconBase {...p}><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></IconBase>,
+            Cpu: (p) => <IconBase {...p}><rect x="4" y="4" width="16" height="16" rx="2" ry="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></IconBase>,
+            Wrench: (p) => <IconBase {...p}><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></IconBase>,
+            Zap: (p) => <IconBase {...p}><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></IconBase>,
+            Activity: (p) => <IconBase {...p}><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></IconBase>,
+            Droplets: (p) => <IconBase {...p}><path d="M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7.29 6.75 7 5.3c-.29 1.45-1.14 2.8-2.29 3.76S3 11.1 3 12.25c0 2.22 1.8 4.05 4 4.05z"/><path d="M12.56 6.6A10.97 10.97 0 0 0 14 3.02c.5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a6.98 6.98 0 0 1-11.91 4.35"/></IconBase>,
+            BarChart2: (p) => <IconBase {...p}><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></IconBase>,
+            BookOpen: (p) => <IconBase {...p}><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></IconBase>,
+            PlusCircle: (p) => <IconBase {...p}><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></IconBase>,
+            Thermometer: (p) => <IconBase {...p}><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></IconBase>,
+            Anchor: (p) => <IconBase {...p}><circle cx="12" cy="5" r="3"/><line x1="12" y1="22" x2="12" y2="8"/><path d="M5 12H2a10 10 0 0 0 20 0h-3"/></IconBase>,
+            Truck: (p) => <IconBase {...p}><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></IconBase>,
+            Clock: (p) => <IconBase {...p}><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></IconBase>,
+            Minimize2: (p) => <IconBase {...p}><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></IconBase>,
+            Box: (p) => <IconBase {...p}><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></IconBase>
+        };
+
+        const App = () => {
+            const [activeTab, setActiveTab] = useState('theory');
+
+            const tabs = [
+                { id: 'theory', label: 'Fundamentos', icon: Icons.BookOpen, color: 'blue', gradient: 'from-blue-500 to-cyan-500' },
+                { id: 'domain', label: 'Dominio', icon: Icons.ArrowRight, color: 'violet', gradient: 'from-violet-500 to-purple-500' },
+                { id: 'graphs', label: 'Gráficas', icon: Icons.BarChart2, color: 'pink', gradient: 'from-pink-500 to-rose-500' },
+                { id: 'problems', label: 'Problemas Verbales', icon: Icons.Wrench, color: 'emerald', gradient: 'from-emerald-500 to-teal-500' }
+            ];
+
+            const NavButton = ({ tab, isActive, onClick }) => {
+                const activeClass = `bg-gradient-to-r ${tab.gradient} text-white shadow-lg scale-105 ring-2 ring-offset-2 ring-${tab.color}-400`;
+                const inactiveClass = `bg-white text-${tab.color}-600 hover:bg-${tab.color}-50 border border-${tab.color}-100 shadow-sm hover:shadow-md`;
+                const Icon = tab.icon;
+                return (
+                    <button onClick={onClick} className={`flex items-center gap-2 px-5 py-2.5 rounded-full transition-all duration-300 font-bold text-sm ${isActive ? activeClass : inactiveClass}`}>
+                        <Icon size={18} strokeWidth={2.5} />
+                        <span className="hidden md:inline">{tab.label}</span>
+                    </button>
+                );
+            };
+
+            const Feedback = ({ status, correctAns }) => {
+                if (!status) return null;
+                const isCorrect = status === 'correct';
+                return (
+                    <div className={`mt-4 p-4 rounded-xl flex items-center gap-3 text-sm animate-in border-l-4 shadow-sm ${isCorrect ? 'bg-emerald-50 text-emerald-800 border-emerald-500' : 'bg-rose-50 text-rose-800 border-rose-500'}`}>
+                        <div className={`p-2 rounded-full ${isCorrect ? 'bg-emerald-100 text-emerald-600' : 'bg-rose-100 text-rose-600'}`}>
+                            {isCorrect ? <Icons.CheckCircle size={20} strokeWidth={3} /> : <Icons.XCircle size={20} strokeWidth={3} />}
+                        </div>
+                        <div className="flex-1">
+                            <span className="font-bold block text-base">{isCorrect ? "¡Excelente trabajo!" : "Inténtalo de nuevo"}</span>
+                            {!isCorrect && <span className="opacity-90 mt-1 block">Solución correcta: <span className="font-mono font-bold bg-white px-2 py-0.5 rounded border border-rose-200 ml-1 select-all text-rose-700">{correctAns}</span></span>}
+                        </div>
+                    </div>
+                );
+            };
+
+            // --- 1. SECCIÓN FUNDAMENTOS ---
+            const TheorySection = () => (
+                <div className="space-y-8 animate-in">
+                    <div className="bg-gradient-to-r from-blue-600 to-cyan-600 text-white p-8 rounded-3xl shadow-xl shadow-blue-500/20 relative overflow-hidden">
+                        <div className="relative z-10">
+                            <h2 className="text-3xl font-black mb-2 tracking-tight">Fundamentos de Intervalos</h2>
+                            <p className="text-blue-100 text-lg font-medium">El lenguaje fundamental para definir restricciones en ingeniería.</p>
+                        </div>
+                        <div className="absolute -bottom-6 -right-6 text-white/10 w-48 h-48 transform rotate-12"><Icons.BookOpen size={192} /></div>
+                    </div>
+                    <div className="grid md:grid-cols-3 gap-6">
+                        <div className="bg-white p-6 rounded-[20px] border-l-8 border-violet-500 shadow-md">
+                            <h3 className="text-xl font-bold text-slate-800 mb-2">Intervalo Cerrado</h3>
+                            <p className="text-slate-600 text-sm mb-4">Incluye los valores límite (sólido). Ej: Tolerancias máximas.</p>
+                            <div className="bg-violet-50 p-3 rounded-lg text-sm text-violet-700 font-mono font-bold">[a, b]</div>
+                        </div>
+                        <div className="bg-white p-6 rounded-[20px] border-l-8 border-cyan-500 shadow-md">
+                            <h3 className="text-xl font-bold text-slate-800 mb-2">Intervalo Abierto</h3>
+                            <p className="text-slate-600 text-sm mb-4">Excluye los límites (vacío). Ej: Asíntotas o seguridad estricta.</p>
+                            <div className="bg-cyan-50 p-3 rounded-lg text-sm text-cyan-700 font-mono font-bold">(a, b)</div>
+                        </div>
+                        <div className="bg-white p-6 rounded-[20px] border-l-8 border-emerald-500 shadow-md">
+                            <h3 className="text-xl font-bold text-slate-800 mb-2">Unión / Mixto</h3>
+                            <p className="text-slate-600 text-sm mb-4">Combina partes separadas. Ej: Zonas seguras disjuntas.</p>
+                            <div className="bg-emerald-50 p-3 rounded-lg text-sm text-emerald-700 font-mono font-bold">{`{a} U (b, c)`}</div>
+                        </div>
+                    </div>
+                </div>
+            );
+
+            // --- 2. SECCIÓN DOMINIO (Recta Numérica) ---
+            const NumberLineExercise = ({ id, question, correctAnswers, renderSVG }) => {
+                const [input, setInput] = useState("");
+                const [status, setStatus] = useState(null);
+
+                const check = () => {
+                    const clean = input.replace(/\s+/g, '').toLowerCase();
+                    const isCorrect = correctAnswers.some(ans => ans.replace(/\s+/g, '').toLowerCase() === clean);
+                    setStatus(isCorrect ? 'correct' : 'incorrect');
+                };
+
+                return (
+                    <div className="bg-white rounded-3xl border-2 border-violet-100 shadow-md p-6">
+                        <div className="flex justify-between mb-4"><span className="text-[10px] font-black text-white bg-violet-500 px-3 py-1 rounded-full uppercase">Ej {id}</span></div>
+                        <p className="text-slate-600 mb-6 font-medium text-sm">{question}</p>
+                        <div className="flex justify-center mb-6 bg-slate-50 rounded-2xl py-8 border-2 border-dashed border-slate-200">
+                            <svg width="300" height="80" viewBox="0 0 300 80">{renderSVG()}</svg>
+                        </div>
+                        <div className="flex gap-2">
+                            <input type="text" className="w-full bg-slate-50 border-2 border-slate-200 rounded-xl px-4 py-3 text-sm font-mono focus:ring-4 focus:ring-violet-100 focus:border-violet-400" placeholder="Ej: [a, b)" value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => e.key === 'Enter' && check()} />
+                            <button onClick={check} className="bg-violet-600 text-white px-4 rounded-xl hover:bg-violet-700"><Icons.ArrowRight size={20}/></button>
+                        </div>
+                        <Feedback status={status} correctAns={correctAnswers[0]} />
+                    </div>
+                );
+            };
+
+            const DomainSection = () => {
+                const [showMore, setShowMore] = useState(false);
+                const y = 40; const cC = "#7c3aed"; const cO = "#06b6d4"; const gr = "#e2e8f0";
+                const LB = () => <line x1="20" x2="280" y1={y} y2={y} stroke={gr} strokeWidth="4" strokeLinecap="round" />;
+                const Seg = ({x1, x2, c}) => <line x1={x1} x2={x2} y1={y} y2={y} stroke={c} strokeWidth="6" opacity="0.6" strokeLinecap="round" />;
+                const Pt = ({cx, t, l}) => ( <g><circle cx={cx} cy={y} r="7" fill={t==='c'?cC:'white'} stroke={t==='c'?cC:cO} strokeWidth="3" /><text x={cx} y={y+28} fontSize="12" fontWeight="bold" textAnchor="middle" fill="#64748b" fontFamily="monospace">{l}</text></g> );
+                const Arr = ({d, x, c}) => { const pts = d==='r' ? `${x},${y-7} ${x+12},${y} ${x},${y+7}` : `${x},${y-7} ${x-12},${y} ${x},${y+7}`; return <polygon points={pts} fill={c} />; };
+
+                const initialExercises = [
+                    { id: 1, q: "Del -5 al 10, sólidos", a: ["[-5, 10]"], r: () => <><LB/><Seg x1="80" x2="220" c={cC}/><Pt cx="80" t="c" l="-5"/><Pt cx="220" t="c" l="10"/></> },
+                    { id: 2, q: "Del 0 al 100, vacíos", a: ["(0, 100)"], r: () => <><LB/><Seg x1="80" x2="220" c={cO}/><Pt cx="80" t="o" l="0"/><Pt cx="220" t="o" l="100"/></> },
+                    { id: 3, q: "2 (vacío) al 8 (sólido)", a: ["(2, 8]"], r: () => <><LB/><line x1="80" x2="220" y1={y} y2={y} stroke={cC} strokeWidth="6" opacity="0.6" strokeLinecap="round"/><Pt cx="80" t="o" l="2"/><Pt cx="220" t="c" l="8"/></> },
+                    { id: 4, q: "-1 (sólido) al infinito", a: ["[-1, inf)","[-1, ∞)"], r: () => <><LB/><line x1="100" x2="275" y1={y} y2={y} stroke={cC} strokeWidth="6" opacity="0.6"/><Pt cx="100" t="c" l="-1"/><Arr d="r" x="275" c={cC}/></> },
+                    { id: 5, q: "-inf hasta 0 (vacío)", a: ["(-inf, 0)","(-∞, 0)"], r: () => <><LB/><line x1="25" x2="200" y1={y} y2={y} stroke={cO} strokeWidth="6" opacity="0.6"/><Pt cx="200" t="o" l="0"/><Arr d="l" x="25" c={cO}/></> },
+                    { id: 6, q: "50 y 60 sólidos", a: ["[50, 60]"], r: () => <><LB/><Seg x1="120" x2="180" c={cC}/><Pt cx="120" t="c" l="50"/><Pt cx="180" t="c" l="60"/></> },
+                    { id: 7, q: "Punto 4, intervalo (10, 20)", a: ["{4} U (10, 20)"], r: () => <><LB/><Pt cx="60" t="c" l="4"/><Seg x1="160" x2="240" c={cO}/><Pt cx="160" t="o" l="10"/><Pt cx="240" t="o" l="20"/></> },
+                ];
+                const extraExercises = [
+                    { id: 8, q: "Recta Completa", a: ["(-inf, inf)","R"], r: () => <><LB/><line x1="25" x2="275" y1={y} y2={y} stroke={cO} strokeWidth="6" opacity="0.6"/><Arr d="l" x="25" c={cO}/><Arr d="r" x="275" c={cO}/></> },
+                    { id: 9, q: "Reales excepto 5", a: ["R-{5}","(-inf, 5) U (5, inf)"], r: () => <><LB/><line x1="25" x2="275" y1={y} y2={y} stroke={cO} strokeWidth="6" opacity="0.6"/><Arr d="l" x="25" c={cO}/><Arr d="r" x="275" c={cO}/><Pt cx="150" t="o" l="5"/></> },
+                    { id: 10, q: "Menor o igual -2", a: ["(-inf, -2]"], r: () => <><LB/><line x1="25" x2="150" y1={y} y2={y} stroke={cC} strokeWidth="6" opacity="0.6"/><Arr d="l" x="25" c={cC}/><Pt cx="150" t="c" l="-2"/></> },
+                    { id: 11, q: "Mayor que 7", a: ["(7, inf)"], r: () => <><LB/><line x1="150" x2="275" y1={y} y2={y} stroke={cO} strokeWidth="6" opacity="0.6"/><Pt cx="150" t="o" l="7"/><Arr d="r" x="275" c={cO}/></> },
+                    { id: 12, q: "Punto aislado 0", a: ["{0}"], r: () => <><LB/><Pt cx="150" t="c" l="0"/></> },
+                    { id: 13, q: "Disjunto [-5,-2] U [2,5]", a: ["[-5, -2] U [2, 5]"], r: () => <><LB/><Seg x1="50" x2="100" c={cC}/><Pt cx="50" t="c" l="-5"/><Pt cx="100" t="c" l="-2"/><Seg x1="200" x2="250" c={cC}/><Pt cx="200" t="c" l="2"/><Pt cx="250" t="c" l="5"/></> },
+                    { id: 14, q: "Rayos Opuestos", a: ["(-inf, -3) U (3, inf)"], r: () => <><LB/><line x1="25" x2="100" y1={y} y2={y} stroke={cO} strokeWidth="6" opacity="0.6"/><Arr d="l" x="25" c={cO}/><Pt cx="100" t="o" l="-3"/><line x1="200" x2="275" y1={y} y2={y} stroke={cO} strokeWidth="6" opacity="0.6"/><Pt cx="200" t="o" l="3"/><Arr d="r" x="275" c={cO}/></> },
+                    { id: 15, q: "Punto -1, Rayo > 2", a: ["{-1} U (2, inf)"], r: () => <><LB/><Pt cx="80" t="c" l="-1"/><line x1="180" x2="275" y1={y} y2={y} stroke={cO} strokeWidth="6" opacity="0.6"/><Pt cx="180" t="o" l="2"/><Arr d="r" x="275" c={cO}/></> },
+                    { id: 16, q: "Simétrico (-4, 4)", a: ["(-4, 4)"], r: () => <><LB/><Seg x1="80" x2="220" c={cO}/><Pt cx="80" t="o" l="-4"/><Pt cx="220" t="o" l="4"/></> },
+                    { id: 17, q: "Puntos {1} y {5}", a: ["{1} U {5}", "{1, 5}"], r: () => <><LB/><Pt cx="100" t="c" l="1"/><Pt cx="200" t="c" l="5"/></> },
+                ];
+                const list = showMore ? [...initialExercises, ...extraExercises] : initialExercises;
+
+                return (
+                    <div className="animate-in">
+                        <div className="bg-gradient-to-r from-violet-600 to-purple-600 text-white p-8 rounded-3xl shadow-xl mb-10 flex justify-between relative overflow-hidden">
+                            <div className="relative z-10"><h2 className="text-3xl font-black mb-2">Dominio en Recta Numérica</h2><p>Traduce la visualización a notación matemática.</p></div>
+                            <div className="absolute right-10 -bottom-6 text-white/10 w-40 h-40"><Icons.Eye size={160} /></div>
+                        </div>
+                        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8 mb-10">
+                            {list.map(ex => <NumberLineExercise key={ex.id} id={ex.id} question={ex.q} correctAnswers={ex.a} renderSVG={ex.r} />)}
+                        </div>
+                        {!showMore && <div className="flex justify-center pb-8"><button onClick={() => setShowMore(true)} className="flex items-center gap-2 bg-violet-900 text-white px-8 py-3 rounded-full font-bold shadow-xl hover:scale-105 transition-all"><Icons.PlusCircle size={20} /> Cargar más ejercicios</button></div>}
+                    </div>
+                );
+            };
+
+            // --- SECCIÓN 3: Gráficas ---
+            const GraphExercise = ({ id, title, correctAnswers, renderGraph }) => {
+                const [input, setInput] = useState("");
+                const [status, setStatus] = useState(null);
+                const check = () => {
+                    const clean = input.replace(/\s+/g, '').toLowerCase();
+                    const isCorrect = correctAnswers.some(ans => ans.replace(/\s+/g, '').toLowerCase() === clean);
+                    setStatus(isCorrect ? 'correct' : 'incorrect');
+                };
+                return (
+                    <div className="bg-white p-5 rounded-3xl border-2 border-pink-100 shadow-md flex flex-col h-full">
+                        <div className="flex justify-between items-center mb-4">
+                            <h4 className="font-bold text-slate-800 text-sm flex items-center gap-2"><div className="bg-pink-100 p-1.5 rounded-lg text-pink-600"><Icons.BarChart2 size={16}/></div> {title}</h4>
+                            <span className="text-[10px] bg-slate-100 text-slate-500 px-2 py-1 rounded-full font-bold">#{id}</span>
+                        </div>
+                        <div className="bg-white border-2 border-slate-100 rounded-2xl mb-4 flex justify-center py-4 relative overflow-hidden h-40 items-center group-hover:border-pink-200 transition-colors">
+                            <div className="absolute inset-0 opacity-20" style={{backgroundImage: 'radial-gradient(#ec4899 1px, transparent 1px)', backgroundSize: '15px 15px'}}></div>
+                            <svg width="250" height="150" viewBox="0 0 250 150">{renderGraph()}</svg>
+                        </div>
+                        <div className="space-y-2 mt-auto">
+                            <div className="flex gap-2">
+                                <input type="text" className="w-full bg-slate-50 border-2 border-slate-200 rounded-xl px-3 py-2 text-sm font-mono outline-none focus:ring-4 focus:ring-pink-100 focus:border-pink-400 transition-all" placeholder="Dominio..." value={input} onChange={e => setInput(e.target.value)} />
+                                <button onClick={check} className="bg-pink-600 text-white px-3 rounded-xl shadow-md hover:bg-pink-700 transition-colors"><Icons.ArrowRight size={18}/></button>
+                            </div>
+                            <Feedback status={status} correctAns={correctAnswers[0]} />
+                        </div>
+                    </div>
+                );
+            };
+
+            const GraphSection = () => {
+                const [showMore, setShowMore] = useState(false);
+                const Ax = ({ox=30, oy=130, lx="x", ly="y"}) => <><line x1="10" x2="240" y1={oy} y2={oy} stroke="#94a3b8" strokeWidth="2"/><line x1={ox} x2={ox} y1="10" y2="140" stroke="#94a3b8" strokeWidth="2"/><text x="240" y={oy+15} fontSize="10" fill="#64748b" fontWeight="bold">{lx}</text><text x={ox-15} y="15" fontSize="10" fill="#64748b" fontWeight="bold">{ly}</text></>;
+                
+                const initialExercises = [
+                    { id: "1", title: "Raíz Cuadrada", correctAnswers: ["[2, inf)", "[2, ∞)"], renderGraph: () => <><Ax /><path d="M 70 130 Q 120 50 220 40" stroke="#db2777" strokeWidth="4" fill="none" /><circle cx="70" cy="130" r="5" fill="#db2777" /><text x="70" y="145" fontSize="10" fill="#475569" fontWeight="bold">2</text></> },
+                    { id: "2", title: "Lineal Acotada", correctAnswers: ["(0, 5]"], renderGraph: () => <><Ax /><line x1="30" y1="130" x2="130" y2="50" stroke="#0ea5e9" strokeWidth="4" /><circle cx="30" cy="130" r="5" fill="white" stroke="#0ea5e9" strokeWidth="2.5" /><circle cx="130" cy="50" r="5" fill="#0ea5e9" /><text x="30" y="145" fontSize="10" fill="#475569">0</text><text x="130" y="145" fontSize="10" fill="#475569">5</text></> },
+                    { id: "3", title: "Constante", correctAnswers: ["[-2, 4)"], renderGraph: () => <><Ax ox={50} oy={140} /><line x1="10" y1="80" x2="180" y2="80" stroke="#8b5cf6" strokeWidth="4" /><circle cx="10" cy="80" r="5" fill="#8b5cf6" /><circle cx="180" cy="80" r="5" fill="white" stroke="#8b5cf6" strokeWidth="2.5" /><text x="10" y="145" fontSize="10" fill="#475569">-2</text><text x="180" y="145" fontSize="10" fill="#475569">4</text></> },
+                    { id: "4", title: "Salto", correctAnswers: ["[0, 6]"], renderGraph: () => <><Ax /><line x1="30" y1="130" x2="90" y2="100" stroke="#f59e0b" strokeWidth="4" /><circle cx="30" cy="130" r="5" fill="#f59e0b" /><circle cx="90" cy="100" r="5" fill="#f59e0b" /><line x1="90" y1="70" x2="150" y2="40" stroke="#f59e0b" strokeWidth="4" /><circle cx="90" cy="70" r="5" fill="white" stroke="#f59e0b" strokeWidth="2.5" /><circle cx="150" cy="40" r="5" fill="#f59e0b" /><text x="90" y="145" fontSize="10" fill="#475569">3</text><text x="150" y="145" fontSize="10" fill="#475569">6</text></> },
+                    { id: "5", title: "Con Hueco", correctAnswers: ["[0, 3) U (3, 6]"], renderGraph: () => <><Ax /><line x1="30" y1="120" x2="150" y2="60" stroke="#10b981" strokeWidth="4" /><circle cx="30" cy="120" r="5" fill="#10b981" /><circle cx="150" cy="60" r="5" fill="#10b981" /><circle cx="90" cy="90" r="6" fill="white" stroke="#10b981" strokeWidth="2.5" /><text x="90" y="145" fontSize="10" fill="#475569">3</text><text x="150" y="145" fontSize="10" fill="#475569">6</text></> },
+                    { id: "6", title: "Disjunta", correctAnswers: ["[0, 2] U [4, 6]"], renderGraph: () => <><Ax /><line x1="30" y1="120" x2="70" y2="80" stroke="#f43f5e" strokeWidth="4" /><circle cx="30" cy="120" r="5" fill="#f43f5e" /><circle cx="70" cy="80" r="5" fill="#f43f5e" /><line x1="110" y1="80" x2="150" y2="40" stroke="#f43f5e" strokeWidth="4" /><circle cx="110" cy="80" r="5" fill="#f43f5e" /><circle cx="150" cy="40" r="5" fill="#f43f5e" /><text x="70" y="145" fontSize="10" fill="#475569">2</text><text x="110" y="145" fontSize="10" fill="#475569">4</text><text x="150" y="145" fontSize="10" fill="#475569">6</text></> },
+                    { id: "7", title: "Punto Aislado", correctAnswers: ["(0, 4) U {6}"], renderGraph: () => <><Ax /><path d="M 30 130 Q 70 80 110 130" stroke="#6366f1" strokeWidth="4" fill="none" /><circle cx="30" cy="130" r="5" fill="white" stroke="#6366f1" strokeWidth="2.5" /><circle cx="110" cy="130" r="5" fill="white" stroke="#6366f1" strokeWidth="2.5" /><circle cx="150" cy="50" r="5" fill="#6366f1" /><text x="110" y="145" fontSize="10" fill="#475569">4</text><text x="150" y="145" fontSize="10" fill="#475569">6</text></> },
+                    { id: "8", title: "Rayos Opuestos", correctAnswers: ["(-inf, 2] U [4, inf)"], renderGraph: () => <><Ax /><line x1="20" y1="50" x2="70" y2="100" stroke="#14b8a6" strokeWidth="4" /><circle cx="70" cy="100" r="5" fill="#14b8a6" /><line x1="110" y1="100" x2="160" y2="50" stroke="#14b8a6" strokeWidth="4" /><circle cx="110" cy="100" r="5" fill="#14b8a6" /><text x="70" y="145" fontSize="10" fill="#475569">2</text><text x="110" y="145" fontSize="10" fill="#475569">4</text></> }
+                ];
+                const extraExs = [
+                    { id: "9", title: "Infinita", correctAnswers: ["R"], renderGraph: () => <><Ax ox={125} oy={75} /><line x1="50" y1="120" x2="200" y2="30" stroke="#f97316" strokeWidth="4" /></> },
+                    { id: "10", title: "Parábola", correctAnswers: ["R"], renderGraph: () => <><Ax ox={125} oy={120} /><path d="M 50 20 Q 125 120 200 20" stroke="#8b5cf6" strokeWidth="4" fill="none" /></> },
+                    { id: "11", title: "Asíntota", correctAnswers: ["R-{2}"], renderGraph: () => <><Ax ox={125} oy={75} /><line x1="165" y1="10" x2="165" y2="140" stroke="#94a3b8" strokeDasharray="4 4" /><path d="M 10 80 Q 140 85 160 10" stroke="#ef4444" strokeWidth="3" fill="none" /><path d="M 170 140 Q 190 65 240 70" stroke="#ef4444" strokeWidth="3" fill="none" /></> },
+                    { id: "12", title: "Semicírculo", correctAnswers: ["[-3, 3]"], renderGraph: () => <><Ax ox={125} oy={120} /><path d="M 65 120 A 60 60 0 0 1 185 120" stroke="#06b6d4" strokeWidth="4" fill="none" /><text x="65" y="135" fontSize="10" fill="#475569">-3</text><text x="185" y="135" fontSize="10" fill="#475569">3</text></> },
+                    { id: "13", title: "Valor Abs", correctAnswers: ["R"], renderGraph: () => <><Ax ox={125} oy={120} /><polyline points="50,20 125,120 200,20" stroke="#eab308" strokeWidth="4" fill="none" /></> },
+                    { id: "14", title: "Negativo", correctAnswers: ["(-inf, 4]"], renderGraph: () => <><Ax ox={180} oy={120} /><line x1="20" y1="40" x2="100" y2="80" stroke="#22c55e" strokeWidth="4" /><circle cx="100" cy="80" r="5" fill="#22c55e" /><text x="100" y="95" fontSize="10" fill="#475569">4</text></> },
+                    { id: "15", title: "Positivo", correctAnswers: ["(2, inf)"], renderGraph: () => <><Ax ox={50} oy={120} /><line x1="90" y1="80" x2="200" y2="25" stroke="#ec4899" strokeWidth="4" /><circle cx="90" cy="80" r="5" fill="white" stroke="#ec4899" strokeWidth="2.5" /><text x="90" y="135" fontSize="10" fill="#475569">2</text></> },
+                    { id: "16", title: "Unión Cerrada", correctAnswers: ["[1, 3] U [5, 7]"], renderGraph: () => <><Ax ox={30} oy={120} /><line x1="50" y1="120" x2="90" y2="80" stroke="#6366f1" strokeWidth="4" /><circle cx="50" cy="120" r="5" fill="#6366f1" /><circle cx="90" cy="80" r="5" fill="#6366f1" /><line x1="130" y1="80" x2="170" y2="40" stroke="#6366f1" strokeWidth="4" /><circle cx="130" cy="80" r="5" fill="#6366f1" /><circle cx="170" cy="40" r="5" fill="#6366f1" /><text x="50" y="135" fontSize="10" fill="#475569">1</text><text x="90" y="135" fontSize="10" fill="#475569">3</text><text x="130" y="135" fontSize="10" fill="#475569">5</text><text x="170" y="135" fontSize="10" fill="#475569">7</text></> },
+                    { id: "17", title: "Cte Infinita", correctAnswers: ["R"], renderGraph: () => <><Ax ox={125} oy={120} /><line x1="20" y1="60" x2="230" y2="60" stroke="#14b8a6" strokeWidth="4" /></> },
+                    { id: "18", title: "Hueco Origen", correctAnswers: ["R-{0}"], renderGraph: () => <><Ax ox={125} oy={75} /><line x1="20" y1="125" x2="230" y2="25" stroke="#f43f5e" strokeWidth="4" /><circle cx="125" cy="75" r="6" fill="white" stroke="#f43f5e" strokeWidth="2.5" /></> }
+                ];
+                const list = showMore ? [...initialExercises, ...extraExs] : initialExercises;
+
+                return (
+                    <div className="animate-in">
+                        <div className="bg-gradient-to-r from-pink-600 to-rose-600 text-white p-8 rounded-3xl shadow-xl mb-10 flex justify-between relative overflow-hidden"><div className="relative z-10"><h2 className="text-3xl font-black mb-2">Gráficas de Funciones</h2><p>Analiza curvas y huecos.</p></div><div className="absolute right-10 -bottom-6 text-white/10 w-40 h-40"><Icons.Activity size={160}/></div></div>
+                        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">{list.map(ex => <GraphExercise key={ex.id} id={ex.id} title={ex.title} correctAnswers={ex.correctAnswers} renderGraph={ex.renderGraph} />)}</div>
+                        {!showMore && <div className="flex justify-center pb-8"><button onClick={() => setShowMore(true)} className="flex items-center gap-2 bg-pink-900 text-white px-8 py-3 rounded-full font-bold shadow-xl hover:scale-105 transition-all"><Icons.PlusCircle size={20} /> Cargar más ejercicios</button></div>}
+                    </div>
+                );
+            };
+
+            // --- SECCIÓN 4: Problemas Verbales ---
+            const EngineeringProblem = ({ id, title, description, restriction, icon: IconCard, correctAnswers }) => {
+                const [input, setInput] = useState("");
+                const [status, setStatus] = useState(null);
+                const check = () => {
+                    const cleanInput = input.replace(/\s+/g, '').toLowerCase();
+                    const isCorrect = correctAnswers.some(ans => ans.replace(/\s+/g, '').toLowerCase() === cleanInput);
+                    setStatus(isCorrect ? 'correct' : 'incorrect');
+                };
+                return (
+                    <div className="bg-white rounded-3xl border-2 border-emerald-100 shadow-md p-6">
+                        <div className="flex items-start gap-4 mb-4"><div className="p-3 bg-emerald-100 rounded-2xl text-emerald-600"><IconCard size={28}/></div><div><h3 className="text-lg font-bold text-slate-900">{title}</h3><p className="text-xs text-slate-500 font-bold uppercase">Prob {id}</p></div></div>
+                        <div className="bg-emerald-50/50 p-5 rounded-2xl border border-emerald-100 mb-6"><p className="text-slate-700 text-sm italic">"{description}"</p><div className="mt-4 pt-3 border-t border-emerald-200/60 text-xs text-emerald-700 flex gap-2 font-mono"><span className="font-bold bg-white px-2 rounded border border-emerald-200">PISTA</span> {restriction}</div></div>
+                        <div className="flex gap-2"><input type="text" className="w-full bg-white border-2 border-slate-200 rounded-xl px-4 py-2.5 text-sm font-mono focus:ring-4 focus:ring-emerald-100 outline-none" placeholder="Ej: [0, inf)" value={input} onChange={e=>setInput(e.target.value)} onKeyDown={e=>e.key==='Enter'&&check()} /><button onClick={check} className="bg-emerald-600 text-white px-5 rounded-xl hover:bg-emerald-700"><Icons.ArrowRight size={20}/></button></div>
+                        <Feedback status={status} correctAns={correctAnswers[0]} />
+                    </div>
+                );
+            };
+
+            const EngineeringSection = () => {
+                const [showMore, setShowMore] = useState(false);
+                const F = ({n, d}) => <span className="inline-block text-center align-middle mx-1 text-sm"><span className="block border-b border-slate-800 mb-0.5">{n}</span><span>{d}</span></span>;
+                const S = ({c}) => <span>&radic;<span style={{borderTop:"1px solid currentColor", paddingLeft: "2px"}}>{c}</span></span>;
+
+                const initialProblems = [
+                    { id: 1, title: "Presión Hidráulica", desc: <span>Un sistema opera según <span className="font-serif italic font-bold">P(t) = <S c="t-5"/></span>. Hallar intervalo válido.</span>, rest: "Argumento raíz ≥ 0", icon: Icons.Droplets, ans: ["[5, inf)", "[5, ∞)"] },
+                    { id: 2, title: "Corriente Eléctrica", desc: <span>La corriente es <span className="font-serif italic font-bold">I(r) = <F n="120" d="r - 10" /></span>. Evitar fallo del sistema.</span>, rest: "Denominador ≠ 0", icon: Icons.Zap, ans: ["(-inf, 10) U (10, inf)", "R-{10}", "(-∞, 10) U (10, ∞)"] },
+                    { id: 3, title: "Movimiento Rectilíneo", desc: <span>Posición: <span className="font-serif italic font-bold">d(t) = 5t + 20</span>. El tiempo no es negativo.</span>, rest: "Tiempo t ≥ 0", icon: Icons.Activity, ans: ["[0, inf)", "[0, infinity)", "[0, ∞)"] },
+                ];
+                const extraProblems = [
+                    { id: 4, title: "Eficiencia Térmica", desc: <span>Eficiencia <span className="font-serif italic">η</span> = <span className="font-serif font-bold">1 - <F n="Tc" d="Th"/></span>. Rango real [0, 1].</span>, rest: "0 ≤ n ≤ 1", icon: Icons.Thermometer, ans: ["[0, 1]"] },
+                    { id: 5, title: "Ley de Torricelli", desc: <span>Velocidad de salida <span className="font-serif font-bold">v(h) = <S c="2gh"/></span>. Altura no negativa.</span>, rest: "Radicando ≥ 0", icon: Icons.Droplets, ans: ["[0, inf)", "[0, ∞)"] },
+                    { id: 6, title: "Ley de Coulomb", desc: <span>Fuerza <span className="font-serif italic font-bold">F(r) = <F n="k" d="r²"/></span>. Distancia r positiva.</span>, rest: "r > 0", icon: Icons.Zap, ans: ["(0, inf)", "(0, ∞)"] },
+                    { id: 7, title: "Vaciado de Tanque", desc: <span>Volumen <span className="font-serif font-bold">V(t) = <S c="50-t"/></span>. Proceso hasta vaciado.</span>, rest: "Radicando ≥ 0", icon: Icons.Box, ans: ["[0, 50]"] },
+                    { id: 8, title: "Periodo de Péndulo", desc: <span>Periodo <span className="font-serif font-bold">T(L) = 2π<S c="L/g"/></span>. Longitud no negativa.</span>, rest: "L ≥ 0", icon: Icons.Clock, ans: ["[0, inf)", "[0, ∞)"] },
+                    { id: 9, title: "Logística de Ruta", desc: <span>Costo <span className="font-serif font-bold">C(x) = <F n="100" d="x"/> + 5x</span>. Distancia positiva.</span>, rest: "x > 0", icon: Icons.Truck, ans: ["(0, inf)", "(0, ∞)"] },
+                    { id: 10, title: "Concentración Química", desc: <span>Concentración <span className="font-serif font-bold">C(V) = <F n="100" d="V-10"/></span>. Vol crítico 10L.</span>, rest: "Denominador ≠ 0", icon: Icons.Droplets, ans: ["(-inf, 10) U (10, inf)", "R-{10}"] },
+                    { id: 11, title: "Ancho de Banda", desc: <span>Filtro: <span className="font-serif italic font-bold">20Hz &lt; f &lt; 20kHz</span>.</span>, rest: "Límites estrictos", icon: Icons.Activity, ans: ["(20, 20000)"] },
+                    { id: 12, title: "Tolerancia Eje", desc: <span>Diámetro entre <span className="font-bold">4.95mm y 5.05mm</span> inclusive.</span>, rest: "Cerrado", icon: Icons.Minimize2, ans: ["[4.95, 5.05]"] },
+                    { id: 13, title: "Dilatación Térmica", desc: <span>Longitud <span className="font-serif italic font-bold">L(T)</span> válida entre -20 y 120°C.</span>, rest: "Intervalo Cerrado", icon: Icons.Thermometer, ans: ["[-20, 120]"] },
+                ];
+                const problems = showMore ? [...initialProblems, ...extraProblems] : initialProblems;
+
+                return (
+                    <div className="animate-in">
+                        <div className="bg-gradient-to-r from-emerald-600 to-teal-600 text-white p-8 rounded-3xl shadow-xl shadow-emerald-500/20 mb-10 flex justify-between items-center relative overflow-hidden"><div className="relative z-10"><h2 className="text-3xl font-black mb-2">Problemas de Ingeniería</h2><p>Modelado de situaciones reales.</p></div><div className="absolute right-10 -bottom-6 text-white/10 w-40 h-40"><Icons.Wrench size={160}/></div></div>
+                        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8 mb-10">{problems.map(p => <EngineeringProblem key={p.id} id={p.id} title={p.title} description={p.desc} restriction={p.rest} icon={p.icon} correctAnswers={p.ans} />)}</div>
+                        {!showMore && <div className="flex justify-center pb-8"><button onClick={() => setShowMore(true)} className="flex items-center gap-2 bg-emerald-900 text-white px-8 py-3 rounded-full font-bold shadow-xl hover:scale-105 transition-all"><Icons.PlusCircle size={20} /> Cargar más problemas</button></div>}
+                    </div>
+                );
+            };
+
+            return (
+                <div className="min-h-screen bg-slate-50 font-sans selection:bg-blue-100 selection:text-blue-900 flex flex-col">
+                    <header className="bg-white border-b border-slate-200 sticky top-0 z-50 backdrop-blur-md bg-white/90">
+                        <div className="max-w-6xl mx-auto px-4 py-4 flex flex-col md:flex-row items-center justify-between gap-6">
+                            <div className="flex items-center gap-4"><div className="bg-gradient-to-tr from-blue-600 to-indigo-600 text-white p-3 rounded-2xl shadow-lg"><Icons.Cpu size={24} strokeWidth={2.5}/></div><div><h1 className="text-xl font-black text-slate-800 tracking-tight leading-none">INTERVALOS-DOMINIO</h1><p className="text-xs font-bold text-slate-400 uppercase tracking-widest mt-1">Ingeniería Aplicada</p></div></div>
+                            <nav className="flex flex-wrap gap-2 justify-center bg-slate-100/50 p-1.5 rounded-2xl">{tabs.map(t => <NavButton key={t.id} tab={t} isActive={activeTab === t.id} onClick={() => setActiveTab(t.id)} />)}</nav>
+                        </div>
+                    </header>
+                    <main className="max-w-6xl mx-auto px-6 py-10 flex-grow w-full">
+                        {activeTab === 'theory' && <TheorySection />}
+                        {activeTab === 'domain' && <DomainSection />}
+                        {activeTab === 'graphs' && <GraphSection />}
+                        {activeTab === 'problems' && <EngineeringSection />}
+                    </main>
+                    <footer className="bg-white border-t border-slate-200 py-8 text-center mt-auto"><p className="text-slate-600 font-medium text-sm">Realizado por: <span className="font-bold text-slate-900 bg-slate-100 px-3 py-1 rounded-full">Teresa Floriano</span></p><p className="text-slate-400 text-xs mt-2 font-medium">Práctica de Ingeniería • {new Date().getFullYear()}</p></footer>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
